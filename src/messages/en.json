@@ -496,5 +496,14 @@
     "emptyTitle": "None of your saved stays match this search.",
     "showAll": "Show all stays",
     "count": "{count, plural, one {# saved stay} other {# saved stays}}"
+  },
+  "availability": {
+    "taken": "taken",
+    "onRequest": "on request",
+    "beyond": "Dates from {date} are on request.",
+    "homeOnRequest": "Free dates for this home are confirmed with your request.",
+    "unavailable": "We couldn’t check free dates just now. Send your request and the team confirms the dates on WhatsApp.",
+    "notFree": "Those dates aren’t free any more. Pick other dates.",
+    "changeDates": "Change dates"
   }
 }

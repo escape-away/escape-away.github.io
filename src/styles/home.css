@@ -375,13 +375,22 @@
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  .cal__day:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--color-ink); }
+  .cal__day:hover:not(:disabled):not([aria-disabled="true"]) { box-shadow: inset 0 0 0 1px var(--color-ink); }
 }
 .cal__day:disabled { opacity: 0.4; cursor: not-allowed; }
 .cal__day[data-today] { font-weight: var(--weight-strong); text-decoration: underline; text-underline-offset: 3px; }
 .cal__day[data-state="between"] { border-radius: 0; background: color-mix(in srgb, var(--ea-sand) 55%, transparent); }
 .cal__day[data-state="start"],
 .cal__day[data-state="end"] { background: var(--color-action); color: var(--color-on-action); }
+/*
+  A home's free dates: a taken night is struck through, a day that can't be picked fades like a past one
+  (it stays focusable, so the arrow keys cross it), and days past the home's horizon are on request.
+  Picked days never fade, and the check-in and check-out keep their own look, even a taken night the stay
+  leaves on; taken nights inside a picked stay stay struck, so the visitor sees which nights to change.
+*/
+.cal__day[data-taken]:not([data-state="start"]):not([data-state="end"]) { text-decoration: line-through; color: var(--color-ink-muted); }
+.cal__day[aria-disabled="true"]:not([data-state]) { opacity: 0.4; cursor: not-allowed; }
+.cal__day[data-request]:not([data-state]) { background: color-mix(in srgb, var(--ea-sand) 25%, transparent); }
 .cal__foot {
   display: flex;
   flex-wrap: wrap;

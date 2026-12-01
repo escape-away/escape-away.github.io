@@ -1,6 +1,7 @@
-// Free-dates checks: reading availability.json, when a home falls back to today's request flow, and how a
-// home's calendar treats taken nights. Nights are half-open, so a guest may check out on the morning the
-// next stay checks in, and days follow Cairo, as the booking system's do.
+// Free-dates checks: reading availability.json, when a home falls back to today's request flow, how a
+// home's calendar treats taken nights, and what the listing's request panel says and offers. Nights are
+// half-open, so a guest may check out on the morning the next stay checks in, and days follow Cairo, as
+// the booking system's do.
 // Run: npm run test:availability   (Node 22.18+ reads the TypeScript rules directly)
 import assert from 'node:assert/strict';
 import {
@@ -10,8 +11,10 @@ import {
   fileIsFresh,
   homeCalendar,
   nightTaken,
+  panelNote,
   parseAvailability,
   pickDay,
+  primaryAction,
   serverNowFrom,
   stayState,
 } from '../src/lib/availability.ts';
@@ -247,6 +250,18 @@ check('staleness_uses_server_date', () => {
   assert.equal(fileIsFresh(written, serverNowFrom(null, 0)), false);
 });
 
+check('no_server_date_is_request', () => {
+  // The browser's clock (src/lib/use-availability.ts) is the response's Date header plus the time since it
+  // arrived. Without a header it can read, the file's age can't be told: every home is on request.
+  const unknown = serverNowFrom(null, Number.NaN) + 5 * MINUTE;
+  assert.ok(Number.isNaN(unknown));
+  for (const at of [unknown, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    assert.equal(fileIsFresh(fresh, at), false, String(at));
+    assert.deepEqual(homeCalendar(fresh, 'CA-LVR-001', at), request('stale-file'), String(at));
+    assert.deepEqual(homeCalendar(fresh, 'CA-MDN-001', at), request('stale-file'), String(at));
+  }
+});
+
 check('cairo_day_cuts_device_day', () => {
   // 22:30 in London on 1 December is 00:30 on 2 December in Cairo. The file starts at Cairo's day, so last
   // night, with a guest in the home, isn't in it: on a device still on 1 December it mustn't look free.
@@ -313,8 +328,46 @@ check('past_days_disabled', () => {
   assert.deepEqual(dayView(running, today, today, '', ''), { disabled: true, taken: true, request: false });
 });
 
+// ---------- The listing's request panel ----------
+const reasons = ['no-file', 'stale-file', 'missing-home', 'stale-home', 'no-horizon'];
+
+check('panel_note_by_reason', () => {
+  // The file couldn't be read or trusted: the team checks the dates. Only this home: its dates come with the request.
+  assert.equal(panelNote(request('no-file')), 'unavailable');
+  assert.equal(panelNote(request('stale-file')), 'unavailable');
+  for (const reason of ['missing-home', 'stale-home', 'no-horizon']) assert.equal(panelNote(request(reason)), 'homeOnRequest', reason);
+  // With free dates, the line says from when dates are on request.
+  assert.equal(panelNote(cal), 'beyond');
+  // While the file loads, today's panel: no line.
+  assert.equal(panelNote(null), null);
+});
+
+check('primary_action_for_taken_dates', () => {
+  // A shared or bookmarked link whose dates have since been taken never offers "Request to book".
+  assert.equal(primaryAction(cal, '2026-11-28', '2026-12-02'), 'changeDates');
+  assert.equal(primaryAction(cal, '2026-12-02', '2026-12-03'), 'changeDates');
+  assert.equal(primaryAction(cal, '2026-11-31', '2026-12-03'), 'changeDates'); // 31 November, read as 1 December
+  assert.equal(primaryAction(cal, '2026-11-20', '2026-11-25'), 'request');
+  // Leaving the morning the next stay arrives is free; past the horizon is a request, as today.
+  assert.equal(primaryAction(cal, '2026-11-28', '2026-12-01'), 'request');
+  assert.equal(primaryAction(cal, '2027-11-18', '2027-11-22'), 'request');
+  // No dates, or a check-in alone: add them.
+  assert.equal(primaryAction(cal, '', ''), 'addDates');
+  assert.equal(primaryAction(cal, '2026-11-28', ''), 'addDates');
+  assert.equal(primaryAction(cal, '2026-12-02', ''), 'addDates');
+  // On request, or while the file loads, any dates go to the team, as today.
+  for (const shown of [null, ...reasons.map(request)]) {
+    const where = shown?.reason ?? 'no calendar';
+    assert.equal(primaryAction(shown, '2026-11-28', '2026-12-02'), 'request', where);
+    assert.equal(primaryAction(shown, '2026-11-20', '2026-11-25'), 'request', where);
+    assert.equal(primaryAction(shown, '', ''), 'addDates', where);
+  }
+});
+
 if (problems.length) {
   console.error(`${problems.length} problem(s), ${passed} checks passed:\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`test-availability: ${passed} checks passed (the file, falling back to requests, taken nights, whose clock, Cairo's day).`);
+console.log(
+  `test-availability: ${passed} checks passed (the file, falling back to requests, taken nights, whose clock, Cairo's day, the request panel).`,
+);

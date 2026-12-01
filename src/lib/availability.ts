@@ -192,3 +192,26 @@ export function serverNowFrom(dateHeader: string | null, fallbackMs: number): nu
   const ms = HTTP_DATE.test(text) ? Date.parse(text) : Number.NaN;
   return Number.isFinite(ms) ? ms : fallbackMs;
 }
+
+/**
+ * The line under a listing's dates: the file couldn't be read or trusted (the team checks the dates), this
+ * home's free dates aren't known (they come with the request), or from which day dates are on request.
+ * None while the file is still loading, when the panel is today's.
+ */
+export type PanelNote = 'unavailable' | 'homeOnRequest' | 'beyond' | null;
+
+export function panelNote(cal: HomeCalendar | null): PanelNote {
+  if (!cal) return null;
+  if (cal.mode === 'dates') return 'beyond';
+  return cal.reason === 'no-file' || cal.reason === 'stale-file' ? 'unavailable' : 'homeOnRequest';
+}
+
+/**
+ * The listing's main button: add the dates, request them, or change them when the calendar shows them
+ * taken (a shared or bookmarked link whose nights have since gone). On request and while the file loads,
+ * any dates are requested and the team confirms them, as today.
+ */
+export function primaryAction(cal: HomeCalendar | null, checkin: string, checkout: string): 'addDates' | 'request' | 'changeDates' {
+  if (!checkin || !checkout) return 'addDates';
+  return cal && stayState(cal, checkin, checkout) === 'taken' ? 'changeDates' : 'request';
+}

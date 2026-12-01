@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
+import { dayView, pickDay, type HomeCalendar } from '@/lib/availability';
 import { formatNumber } from '@/lib/format';
 import {
   addDays,
@@ -24,14 +25,22 @@ type Props = {
   checkout: string;
   onChange: (checkin: string, checkout: string) => void;
   onDone: () => void;
+  /**
+   * A home's free dates (src/lib/availability.ts): a taken night can't start a stay, no stay crosses one,
+   * and days past the home's horizon are on request. Without them, every day from today can be picked.
+   */
+  availability?: HomeCalendar | null;
 };
 
 /**
  * A range calendar: two months on wider screens, one on phones. Arrow keys move by day and week
- * (mirrored in Arabic), Page Up and Page Down by month, Home and End to the week's edges.
+ * (mirrored in Arabic), Page Up and Page Down by month, Home and End to the week's edges. Past days are
+ * disabled; a day a home's free dates won't let you pick is only marked so (aria-disabled), so the arrow
+ * keys still move across it, and a click on it does nothing.
  */
-export function DateRange({ locale, open, checkin, checkout, onChange, onDone }: Props) {
+export function DateRange({ locale, open, checkin, checkout, onChange, onDone, availability = null }: Props) {
   const t = useTranslations('search');
+  const ta = useTranslations('availability');
   // Today is the visitor's, never the build's. The pages are built ahead of time (and again each
   // morning), so the calendar draws nothing that depends on the date until the browser knows it:
   // otherwise the built page's month and greyed-out days stay on screen until the next build.
@@ -79,6 +88,7 @@ export function DateRange({ locale, open, checkin, checkout, onChange, onDone }:
   const weekday = calendarFormat(locale, { weekday: locale === 'ar' ? 'narrow' : 'short' });
   // 6 January 2024 was a Saturday, the first day of the week here.
   const weekdays = Array.from({ length: 7 }, (_, i) => weekday.format(fromISO(addDays('2024-01-06', i))));
+  const comma = locale === 'ar' ? '، ' : ', ';
 
   const goTo = (iso: string) => {
     const target = iso < today ? today : iso;
@@ -91,8 +101,8 @@ export function DateRange({ locale, open, checkin, checkout, onChange, onDone }:
   };
 
   const pick = (iso: string) => {
-    if (!checkin || checkout || iso <= checkin) onChange(iso, '');
-    else onChange(checkin, iso);
+    const next = pickDay(availability, iso, checkin, checkout);
+    if (next) onChange(next.checkin, next.checkout);
     setFocus(iso);
   };
 
@@ -161,9 +171,13 @@ export function DateRange({ locale, open, checkin, checkout, onChange, onDone }:
               {monthGrid(m).map((iso, i) => {
                 if (!iso) return <span key={`pad-${i}`} />;
                 const past = iso < today;
+                const day = dayView(availability, iso, today, checkin, checkout);
                 const start = iso === checkin;
                 const end = iso === checkout;
                 const between = !!checkin && !!checkout && iso > checkin && iso < checkout;
+                const label = [dayLabel.format(fromISO(iso)), day.taken ? ta('taken') : '', day.request ? ta('onRequest') : '']
+                  .filter(Boolean)
+                  .join(comma);
                 return (
                   <button
                     key={iso}
@@ -172,10 +186,13 @@ export function DateRange({ locale, open, checkin, checkout, onChange, onDone }:
                     className="cal__day tabular"
                     data-state={start ? 'start' : end ? 'end' : between ? 'between' : undefined}
                     data-today={iso === today || undefined}
+                    data-taken={day.taken || undefined}
+                    data-request={day.request || undefined}
                     disabled={past}
+                    aria-disabled={(!past && day.disabled) || undefined}
                     tabIndex={iso === focus ? 0 : -1}
                     aria-pressed={start || end}
-                    aria-label={dayLabel.format(fromISO(iso))}
+                    aria-label={label}
                     onClick={() => pick(iso)}
                     onKeyDown={(e) => onKey(e, iso)}
                   >

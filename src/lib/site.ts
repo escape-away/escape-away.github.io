@@ -62,6 +62,11 @@ export const site = {
   /** The Google Apps Script web app (apps-script/Code.gs). Empty: requests go on WhatsApp alone. */
   formEndpoint: process.env.NEXT_PUBLIC_FORM_ENDPOINT || '',
   /**
+   * The booking system's free dates for every home: name-free, rewritten within a minute of any booking
+   * (src/lib/availability.ts). If it can't be read, the site keeps today's request flow.
+   */
+  availabilityUrl: process.env.NEXT_PUBLIC_AVAILABILITY_URL || 'https://feed.escape-away.com/availability.json',
+  /**
    * The reply-time promise under "Send request", for Escape Away to decide (the brief's example:
    * "We reply within 30 minutes, 9 am to midnight"). Hidden while empty.
    */

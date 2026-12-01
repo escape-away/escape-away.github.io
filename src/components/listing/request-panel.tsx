@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
+import { panelNote, primaryAction } from '@/lib/availability';
 import { calendarFormat, fromISO, nightsBetween, shortDate } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import type { PriceText } from '@/lib/pricing';
 import { lenis, setSearch, updateSearch, useSearch } from '@/lib/search-state';
 import { whatsappLink } from '@/lib/site';
+import { calendarFor, useAvailability } from '@/lib/use-availability';
 import { CloseIcon } from '../explorer/icons';
 import { PriceLine } from '../price-line';
 import { DateRange } from '../search/date-range';
@@ -30,15 +32,23 @@ type Props = {
  * form (RequestDialog): the request goes to the team's sheet, then on to WhatsApp with the home, its
  * code, the dates and the guests already written. Beside the page from laptops up; a bar pinned to
  * the bottom on phones, which opens a sheet for the dates and guests.
+ *
+ * Once the booking system's free dates arrive (useAvailability), both calendars grey out the home's
+ * taken nights. Dates that are taken, as a shared or bookmarked link's can be by now, are never
+ * requested: the button changes them instead. Where the free dates can't be trusted, the panel is
+ * today's, with a line that says so.
  */
 export function RequestPanel({ code, name, price, capacity }: Props) {
   const t = useTranslations('listing');
   const ts = useTranslations('search');
   const tStays = useTranslations('stays');
+  const ta = useTranslations('availability');
   const locale = useLocale() as Locale;
   const s = useSearch();
   const id = useId();
   const n = (v: number) => formatNumber(locale, v);
+  const view = useAvailability();
+  const calendar = calendarFor(view, code);
 
   const card = useRef<HTMLDivElement>(null);
   const datesTrigger = useRef<HTMLButtonElement>(null);
@@ -52,13 +62,28 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
   const handoff = useRef(false);
   const [open, setOpen] = useState<'dates' | 'guests' | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  /** "Request to book" pressed while the free dates were still loading, and the button pressed. */
+  const [held, setHeld] = useState<{ where: 'card' | 'bar' | 'sheet'; opener: HTMLElement } | null>(null);
 
   const guests: Guests = { adults: s.adults, children: s.children, infants: s.infants };
   const party = s.adults + s.children;
   const hasDates = Boolean(s.checkin && s.checkout);
   const nights = hasDates ? nightsBetween(s.checkin, s.checkout) : 0;
+  const action = primaryAction(calendar, s.checkin, s.checkout);
 
-  const setDates = (checkin: string, checkout: string) => setSearch({ checkin, checkout }, { replace: true });
+  // The line under the dates: from which day they're on request, or why none show as taken.
+  const note = panelNote(calendar);
+  const noteText =
+    note === 'beyond' && calendar?.mode === 'dates'
+      ? ta('beyond', { date: calendarFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(fromISO(calendar.until)) })
+      : note === 'unavailable' || note === 'homeOnRequest'
+        ? ta(note)
+        : '';
+
+  const setDates = (checkin: string, checkout: string) => {
+    setHeld(null); // a press held for the old dates doesn't carry over
+    setSearch({ checkin, checkout }, { replace: true });
+  };
   const setGuests = (update: (previous: Guests) => Guests) =>
     updateSearch((cur) => update({ adults: cur.adults, children: cur.children, infants: cur.infants }), { replace: true });
 
@@ -126,6 +151,7 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
     if (!d) return;
     const onClose = () => {
       setSheetOpen(false);
+      setHeld((h) => (h?.where === 'sheet' ? null : h)); // a press held in the sheet goes with it
       if (handoff.current) {
         handoff.current = false;
         return;
@@ -145,6 +171,26 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
     sheet.current?.close();
     openRequest(barSummary.current);
   };
+  /**
+   * "Request to book". Pressed while the free dates are still loading (6 s at most), it waits for them:
+   * a shared or bookmarked link's dates may have been taken since.
+   */
+  const request = (where: 'card' | 'bar' | 'sheet', opener: HTMLElement) => {
+    if (!calendar) setHeld({ where, opener });
+    else if (where === 'sheet') requestFromSheet();
+    else openRequest(opener);
+  };
+  // The free dates are in, or couldn't be loaded: a held press opens the form only if its dates may still
+  // be requested. Otherwise the panel already says they aren't free and offers to change them.
+  useEffect(() => {
+    if (!held || !calendar) return;
+    setHeld(null);
+    if (action !== 'request') return;
+    if (sheet.current?.open) requestFromSheet();
+    else openRequest(held.opener);
+    // Answered when the free dates arrive; everything else is read as it stands then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held, view]);
   /** "Change dates or guests" in the form: back to the card's calendar, or the phone sheet. */
   const changeFromRequest = () => {
     if (window.matchMedia('(min-width: 64rem)').matches) {
@@ -153,9 +199,15 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
     } else if (barSummary.current) openSheet(barSummary.current);
   };
 
+  /** Request the dates; or add them, or change taken ones, where they're picked: the card's calendar, or the phone sheet. */
   const primary = (where: 'card' | 'bar') =>
-    hasDates ? (
-      <button type="button" className="btn btn--primary request__go" onClick={(e) => openRequest(e.currentTarget)}>
+    action === 'request' ? (
+      <button
+        type="button"
+        className="btn btn--primary request__go"
+        aria-busy={held?.where === where || undefined}
+        onClick={(e) => request(where, e.currentTarget)}
+      >
         {t('requestToBook')}
       </button>
     ) : (
@@ -164,7 +216,7 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
         className="btn btn--primary request__go"
         onClick={(e) => (where === 'card' ? setOpen('dates') : openSheet(e.currentTarget))}
       >
-        {t('addYourDates')}
+        {action === 'changeDates' ? ta('changeDates') : t('addYourDates')}
       </button>
     );
 
@@ -210,6 +262,7 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
                   setOpen(null);
                   datesTrigger.current?.focus();
                 }}
+                availability={calendar}
               />
             </div>
           </div>
@@ -252,9 +305,15 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
         {hasDates ? (
           <p className="request__nights tabular">{ts('nights', { count: nights, countText: n(nights) })}</p>
         ) : null}
+        {noteText ? <p className="request__note">{noteText}</p> : null}
         {tooMany ? (
           <p className="request__warn" role="status">
             {t('capacity', { count: capacity, countText: n(capacity) })}
+          </p>
+        ) : null}
+        {action === 'changeDates' ? (
+          <p className="request__warn" role="status">
+            {ta('notFree')}
           </p>
         ) : null}
 
@@ -308,7 +367,9 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
               checkout={s.checkout}
               onChange={setDates}
               onDone={() => sheet.current?.close()}
+              availability={calendar}
             />
+            {noteText ? <p className="request__note">{noteText}</p> : null}
             <GuestsPanel locale={locale} guests={guests} onChange={setGuests} />
             {tooMany ? (
               <p className="request__warn" role="status">
@@ -318,10 +379,20 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
           </div>
           <div className="sheet__foot">
             <p className="request__note">{t('noPayYet')}</p>
-            {hasDates ? (
-              <button type="button" className="btn btn--primary" onClick={requestFromSheet}>
+            {/* Taken dates are never requested: the warning stands where the button would. */}
+            {action === 'request' ? (
+              <button
+                type="button"
+                className="btn btn--primary"
+                aria-busy={held?.where === 'sheet' || undefined}
+                onClick={(e) => request('sheet', e.currentTarget)}
+              >
                 {t('requestToBook')}
               </button>
+            ) : action === 'changeDates' ? (
+              <p className="request__warn" role="status">
+                {ta('notFree')}
+              </p>
             ) : null}
           </div>
         </div>
