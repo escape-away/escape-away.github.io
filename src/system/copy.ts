@@ -123,6 +123,7 @@ export const common = {
   en: {
     sample: 'Sample data',
     sampleHint: 'Every name, unit and number here is made up for the demo.',
+    demoBanner: 'Sample data. Nothing here is saved. Staff use',
     tour: 'Guided demo',
     search: 'Search guests, phones, references',
     searchShort: 'Search',
@@ -146,6 +147,7 @@ export const common = {
   ar: {
     sample: 'بيانات تجريبية',
     sampleHint: 'كل الأسماء والوحدات والأرقام هنا متألفة للعرض.',
+    demoBanner: 'بيانات تجريبية. مفيش حاجة هنا بتتحفظ. فريق العمل بيستخدم',
     tour: 'جولة تعريفية',
     search: 'دوّر على ضيف أو رقم أو كود حجز',
     searchShort: 'بحث',

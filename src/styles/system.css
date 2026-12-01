@@ -34,7 +34,7 @@
   font-size: var(--sys-text);
   line-height: var(--sys-leading);
 }
-.sys:not(.sys-layer) {
+.sys:not(.sys-layer, .sys-banner) {
   min-block-size: 100dvh;
   background: var(--color-ground);
 }
@@ -358,6 +358,19 @@
   line-height: 1.75rem;
   white-space: nowrap;
 }
+/* Above every demo screen, in the sample label's tokens: the data is made up, and staff work in the
+   real system. A plain strip that scrolls away with the page; its link is navy and underlined. */
+.sys-banner {
+  padding: var(--space-2) var(--space-4);
+  background: var(--ea-sand);
+  color: var(--color-ink);
+  font-size: var(--sys-tiny);
+  font-weight: var(--weight-ui);
+  text-align: center;
+  text-wrap: balance;
+}
+.sys-banner a { color: var(--ea-navy); text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
+.sys-banner a:hover { text-decoration-thickness: 2px; }
 .sys-code { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
 .sys-muted { color: var(--color-ink-muted); }
 .sys-small { font-size: var(--sys-small); }
