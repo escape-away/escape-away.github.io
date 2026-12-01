@@ -24,6 +24,7 @@ export function explorerItems(list: Unit[], locale: Locale): Promise<ExplorerIte
       const { lat, lng } = u.pinApprox;
       return {
         slug: u.slug,
+        code: u.code,
         href: `/stays/${u.slug}`,
         name: u.name[locale],
         area: `${compoundName(u, locale)} · ${d.name[locale]}`,

@@ -13,6 +13,8 @@ export type ExplorerPhoto = { slot: string; alt: string; width: number; height: 
  */
 export type ExplorerItem = {
   slug: string;
+  /** The home's code ("CA-LVR-001"), which names it in the booking system's free dates. */
+  code: string;
   href: string;
   name: string;
   /** "Marassi · North Coast" */

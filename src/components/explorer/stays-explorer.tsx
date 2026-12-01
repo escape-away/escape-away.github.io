@@ -3,6 +3,7 @@
 import { Children, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
+import { fileIsFresh, showOnDates, stayState } from '@/lib/availability';
 import { matches, whereKind, type ExplorerItem, type FilterOptions, type Option } from '@/lib/explorer';
 import { onMapViewRequest } from '@/lib/explorer-view';
 import { formatNumber } from '@/lib/format';
@@ -10,6 +11,7 @@ import { normalize } from '@/lib/normalize';
 import { useSaved } from '@/lib/saved';
 import { clearFilters, clearSearch, filterCount, scrollToElement, searchQuery, setSearch, useSearch, type SearchState } from '@/lib/search-state';
 import { whatsappLink } from '@/lib/site';
+import { calendarFor, useAvailability } from '@/lib/use-availability';
 import { FilterSheet } from './filter-sheet';
 import { CloseIcon, HeartIcon, ListIcon, MapIcon } from './icons';
 import { StaysMap } from './stays-map';
@@ -67,10 +69,17 @@ type Props = {
  * The stays explorer: the search's result as a list and a map that always show the same stays, the
  * five areas one tap away, and the filters. Each card and its pin light up together. On phones one
  * floating button switches between the list and the map; a search from the hero lands on the map.
+ *
+ * Once the booking system's free dates arrive (useAvailability) and can be trusted, the search's dates
+ * hide the stays whose calendars show them taken. Stays on request still show, and the team confirms
+ * their dates; only when every stay shown is free does the line under the count say so. Where the free
+ * dates can't be trusted, the dates hide nothing, as before, with a line that says so.
  */
 export function StaysExplorer({ items, areas, compounds, options, children }: Props) {
   const t = useTranslations('explorer');
   const ts = useTranslations('staysSection');
+  const tSearch = useTranslations('search');
+  const ta = useTranslations('availability');
   const locale = useLocale() as Locale;
   const s = useSearch();
   const tSaved = useTranslations('saved');
@@ -81,31 +90,71 @@ export function StaysExplorer({ items, areas, compounds, options, children }: Pr
   const savedHere = useMemo(() => items.filter((item) => saved.includes(item.slug)).length, [items, saved]);
   const [savedView, setSavedView] = useState<readonly string[] | null>(null);
 
+  // The booking system's free dates. Only once both dates are chosen and the file can be trusted, each
+  // stay's calendar says, in the items' order, whether the dates leave it shown and whether they're free
+  // there. While the file loads, and when it failed or is two hours old, the dates hide nothing.
+  // useAvailability gives a new view whenever the file or one of its homes turns two hours old, so this is
+  // judged again then.
+  const availability = useAvailability();
+  const freeDates = availability.status === 'ready' && fileIsFresh(availability.file, availability.now());
+  /** Both dates are chosen and the free dates can be trusted: the dates are part of the search. */
+  const datesOn = freeDates && Boolean(s.checkin && s.checkout);
+  const onDates = useMemo(
+    () =>
+      datesOn
+        ? items.map((item) => {
+            const calendar = calendarFor(availability, item.code);
+            return {
+              shown: showOnDates(calendar, s.checkin, s.checkout),
+              free: calendar !== null && stayState(calendar, s.checkin, s.checkout) === 'free',
+            };
+          })
+        : null,
+    [datesOn, items, availability, s.checkin, s.checkout],
+  );
+
   const kind = whereKind(s.where, areas.map((a) => a.value), Object.keys(compounds));
   const query = normalize(s.where);
-  const fits = useMemo(
+  // The stays that fit the search without its dates (place, collection, party, filters) and the saved
+  // chip; then those of them the dates leave shown.
+  const kept = useMemo(
     () => items.map((item) => matches(item, s, kind, query) && (!savedView || savedView.includes(item.slug))),
     [items, s, kind, query, savedView],
   );
+  const fits = useMemo(() => (onDates ? kept.map((fit, i) => fit && onDates[i].shown) : kept), [kept, onDates]);
   const matching = useMemo(() => items.filter((_, i) => fits[i]), [items, fits]);
-  // How many stays a filter choice would leave, so the sheet can show it on each chip.
+  // How many stays a filter choice would leave, so the sheet can show it on each chip. A filter choice
+  // never changes the dates, so each stay's answer for them is the one above.
   const countWith = useCallback(
     (change: Partial<SearchState>) => {
       const next = { ...s, ...change };
       let n = 0;
-      for (const item of items) if (matches(item, next, kind, query) && (!savedView || savedView.includes(item.slug))) n++;
+      for (const [i, item] of items.entries()) {
+        const fit = matches(item, next, kind, query) && (!savedView || savedView.includes(item.slug));
+        if (fit && (!onDates || onDates[i].shown)) n++;
+      }
       return n;
     },
-    [items, s, kind, query, savedView],
+    [items, s, kind, query, savedView, onDates],
   );
+  /**
+   * Every stay shown is free on the dates, so the line under the count can say so. While any of them is on
+   * request (not in the file, not checked for two hours, no horizon, or dates past it), today's line stays.
+   */
+  const allFree = onDates !== null && fits.every((fit, i) => !fit || onDates[i].free);
   const count = matching.length;
   const filters = filterCount(s);
-  const searching = Boolean(s.where || s.collection || s.adults + s.children || filters);
+  const searching = Boolean(s.where || s.collection || s.adults + s.children || filters || datesOn);
   /** A place, collection or party is set: "Clear search" has something besides the filters to clear. */
   const placeOrParty = Boolean(s.where || s.collection || s.adults + s.children);
+  /** The rest of the search leaves stays, and the dates hid every one of them. */
+  const datesHidAll = count === 0 && kept.some(Boolean);
 
-  // What decides the matching set; dates and infants don't, so they never re-frame the map.
-  const setKey = searchQuery({ ...s, checkin: '', checkout: '', infants: 0 }) + (savedView ? `|saved:${savedView.join(',')}` : '');
+  // What decides the matching set: never the infants, and the dates only while they're part of the search,
+  // so only then do they re-frame the map.
+  const setKey =
+    searchQuery({ ...s, checkin: datesOn ? s.checkin : '', checkout: datesOn ? s.checkout : '', infants: 0 }) +
+    (savedView ? `|saved:${savedView.join(',')}` : '');
   const [paging, setPaging] = useState({ key: setKey, limit: PAGE });
   const limit = paging.key === setKey ? paging.limit : PAGE;
 
@@ -163,8 +212,16 @@ export function StaysExplorer({ items, areas, compounds, options, children }: Pr
   const whereChip =
     kind === 'compound' ? compounds[s.where] ?? s.where : kind === 'text' ? `“${s.where}”` : null;
 
-  // One main button, the first that applies; the rest are links.
+  // What the empty list and the empty map say. Filters that leave stays the dates then hide aren't to blame.
+  const emptyTitle = savedView
+    ? tSaved('emptyTitle')
+    : filters && !datesHidAll
+      ? t('emptyTitle')
+      : ts('matching', { count: 0, countText: '0' });
+  // One main button, the first that applies; the rest are links. When the dates hid every stay, clearing
+  // them alone is the fix, and the place, guests and filters stay.
   const emptyFixes = [
+    datesHidAll ? { key: 'dates', label: tSearch('clearDates'), run: () => setSearch({ checkin: '', checkout: '' }) } : null,
     savedView ? { key: 'saved', label: tSaved('showAll'), run: () => setSavedView(null) } : null,
     filters ? { key: 'filters', label: t('clearFilters'), run: clearFilters } : null,
     placeOrParty ? { key: 'search', label: ts('clear'), run: clearSearch } : null,
@@ -243,7 +300,15 @@ export function StaysExplorer({ items, areas, compounds, options, children }: Pr
           </button>
         ) : null}
       </div>
-      {s.checkin && s.checkout ? <p className="explorer__note">{ts('datesNote')}</p> : null}
+      {/* With dates: the stays shown are all free on them; or, while any of them is on request, and while the
+          free dates load or can't be trusted, the dates go with the request, as before, and a failed or old
+          file says so. */}
+      {s.checkin && s.checkout ? (
+        <>
+          <p className="explorer__note">{allFree ? ts('datesFree') : ts('datesNote')}</p>
+          {availability.status !== 'loading' && !freeDates ? <p className="explorer__note">{ta('unavailable')}</p> : null}
+        </>
+      ) : null}
       {savedView ? <p className="explorer__note">{tSaved('onlyHere')}</p> : null}
 
       <div ref={body} className="explorer__body">
@@ -280,9 +345,7 @@ export function StaysExplorer({ items, areas, compounds, options, children }: Pr
 
           {count === 0 ? (
             <div className="explorer__empty">
-              <p className="explorer__empty-title">
-                {savedView ? tSaved('emptyTitle') : filters ? t('emptyTitle') : ts('matching', { count: 0, countText: '0' })}
-              </p>
+              <p className="explorer__empty-title">{emptyTitle}</p>
               <p className="explorer__empty-text">{t('emptyText')}</p>
               {emptyActions}
             </div>
@@ -300,9 +363,7 @@ export function StaysExplorer({ items, areas, compounds, options, children }: Pr
             onHover={setMapHover}
             empty={
               <>
-                <p className="map-empty__text">
-                  {savedView ? tSaved('emptyTitle') : filters ? t('emptyTitle') : ts('matching', { count: 0, countText: '0' })}
-                </p>
+                <p className="map-empty__text">{emptyTitle}</p>
                 {emptyFixes[0] ? (
                   <button type="button" className="btn btn--primary btn--small" onClick={emptyFixes[0].run}>
                     {emptyFixes[0].label}

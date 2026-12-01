@@ -1,7 +1,7 @@
 // Free-dates checks: reading availability.json, when a home falls back to today's request flow, how a
-// home's calendar treats taken nights, and what the listing's request panel says and offers. Nights are
-// half-open, so a guest may check out on the morning the next stay checks in, and days follow Cairo, as
-// the booking system's do.
+// home's calendar treats taken nights, what the listing's request panel says and offers, and which homes
+// the search's dates hide. Nights are half-open, so a guest may check out on the morning the next stay
+// checks in, and days follow Cairo, as the booking system's do.
 // Run: npm run test:availability   (Node 22.18+ reads the TypeScript rules directly)
 import assert from 'node:assert/strict';
 import {
@@ -16,6 +16,7 @@ import {
   pickDay,
   primaryAction,
   serverNowFrom,
+  showOnDates,
   stayState,
 } from '../src/lib/availability.ts';
 
@@ -364,10 +365,31 @@ check('primary_action_for_taken_dates', () => {
   }
 });
 
+// ---------- The search's date filter ----------
+check('show_on_dates_hides_only_taken', () => {
+  // A home whose calendar shows the dates taken leaves the results.
+  assert.equal(showOnDates(cal, '2026-11-28', '2026-12-02'), false);
+  assert.equal(showOnDates(cal, '2026-12-02', '2026-12-03'), false);
+  // So do dates its calendar could never offer: 31 November, read as 1 December, and a check-in before Cairo's day.
+  assert.equal(showOnDates(cal, '2026-11-31', '2026-12-03'), false);
+  assert.equal(showOnDates(cal, '2026-11-19', '2026-11-22'), false);
+  // Free dates, leaving the morning the next stay arrives included, and dates past the horizon, on request: shown.
+  assert.equal(showOnDates(cal, '2026-11-20', '2026-11-25'), true);
+  assert.equal(showOnDates(cal, '2026-11-28', '2026-12-01'), true);
+  assert.equal(showOnDates(cal, '2027-11-18', '2027-11-22'), true);
+  // A home on request shows, whatever the dates: the team confirms them.
+  for (const reason of reasons) assert.equal(showOnDates(request(reason), '2026-11-28', '2026-12-02'), true, reason);
+  // Without both dates, or without a calendar (the file is loading, failed or two hours old), nothing is hidden.
+  for (const [checkin, checkout] of [['', ''], ['2026-12-02', ''], ['', '2026-12-03']]) {
+    assert.equal(showOnDates(cal, checkin, checkout), true, range(checkin, checkout));
+  }
+  assert.equal(showOnDates(null, '2026-11-28', '2026-12-02'), true);
+});
+
 if (problems.length) {
   console.error(`${problems.length} problem(s), ${passed} checks passed:\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
 console.log(
-  `test-availability: ${passed} checks passed (the file, falling back to requests, taken nights, whose clock, Cairo's day, the request panel).`,
+  `test-availability: ${passed} checks passed (the file, falling back to requests, taken nights, whose clock, Cairo's day, the request panel, the search's dates).`,
 );

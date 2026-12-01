@@ -81,7 +81,8 @@
     "matching": "{count, plural, =0 {No stays match this search.} one {# stay matches this search.} other {# stays match this search.}}",
     "clear": "Clear search",
     "empty": "Clear the search to see every stay, or ask us on WhatsApp what’s free.",
-    "datesNote": "Your dates go with your request, and the team confirms they’re free."
+    "datesNote": "Your dates go with your request, and the team confirms they’re free.",
+    "datesFree": "Showing the homes that are free on your dates. The team confirms on WhatsApp."
   },
   "explorer": {
     "areas": "Areas",

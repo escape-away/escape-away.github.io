@@ -215,3 +215,13 @@ export function primaryAction(cal: HomeCalendar | null, checkin: string, checkou
   if (!checkin || !checkout) return 'addDates';
   return cal && stayState(cal, checkin, checkout) === 'taken' ? 'changeDates' : 'request';
 }
+
+/**
+ * Whether the search shows a home for its dates. Only a home whose calendar shows them taken is hidden: a
+ * home on request shows, and the team confirms its dates, and without both dates or a calendar (while the
+ * file loads, or when it can't be trusted) every home shows, as today.
+ */
+export function showOnDates(cal: HomeCalendar | null, checkin: string, checkout: string): boolean {
+  if (!cal || !checkin || !checkout) return true;
+  return stayState(cal, checkin, checkout) !== 'taken';
+}
