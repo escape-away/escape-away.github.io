@@ -76,6 +76,9 @@ jobs:
       - name: Check Arabic search and both message files
         run: npm run test:arabic
 
+      - name: Check the free-dates rules
+        run: npm run test:availability
+
       - name: Check the forms' sheet script
         run: npm run test:forms
 
