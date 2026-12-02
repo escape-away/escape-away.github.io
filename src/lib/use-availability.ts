@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { MAX_AGE_MS, homeCalendar, parseAvailability, serverNowFrom, type AvailabilityFile, type HomeCalendar } from './availability';
+import { homeCalendar, nextExpiryDelay, readAvailability, readCapped, serverNowFrom, type AvailabilityFile, type HomeCalendar } from './availability';
 import { site } from './site';
 
 /**
@@ -10,7 +10,9 @@ import { site } from './site';
  * calendar. Ages are judged by the server's clock and keep running on an open page: when the file, or one
  * of its homes, turns two hours old, the calendars show it on request, even on a page left alone, and the
  * file is fetched again. Once the last fetch is ten minutes old, the file is also fetched again when the
- * page comes back into view, or when another page that shows free dates opens without a reload.
+ * page comes back into view, or when another page that shows free dates opens without a reload. A file
+ * larger than the booking system ever writes is unreadable (readCapped, readAvailability): the page stops
+ * downloading it and keeps today's request flow.
  */
 export type AvailabilityView =
   | { status: 'loading' }
@@ -61,10 +63,11 @@ async function load() {
     // The server's time when it answered, plus the time since. Without a Date header the page can read,
     // NaN: the file's age can't be told, so every home is on request.
     const server = serverNowFrom(response.headers.get('date'), Number.NaN);
-    const file = response.ok ? parseAvailability(await response.json()) : null;
+    // Read only up to MAX_FILE_BYTES: a longer body is cut off there, unread, and counts as unreadable.
+    const file = response.ok ? readAvailability(await readCapped(response.body)) : null;
     if (file) next = { status: 'ready', file, now: () => server + since(arrived) };
   } catch {
-    // Offline, too slow, refused, or not JSON: today's request flow.
+    // Offline, too slow, refused, too large, or not JSON: today's request flow.
   } finally {
     window.clearTimeout(timer);
     fetching = false;
@@ -84,16 +87,11 @@ async function load() {
 function scheduleExpiry() {
   window.clearTimeout(expiry);
   if (view.status !== 'ready') return;
-  const now = view.now();
-  const { generatedAt, homes } = view.file;
-  const limits = [generatedAt, ...Object.values(homes).flatMap((home) => (home.checkedAt ? [home.checkedAt] : []))]
-    .map((stamp) => Date.parse(stamp) + MAX_AGE_MS)
-    // None when the server's time is unknown (NaN): then nothing was fresh to begin with.
-    .filter((at) => at >= now);
-  if (!limits.length) return;
-  // A second past the limit, as exactly two hours old still counts; never more than two hours ahead,
-  // whatever a stamp from the future says.
-  expiry = window.setTimeout(expire, Math.min(Math.min(...limits) - now, MAX_AGE_MS) + 1000);
+  // A second past the soonest limit, as exactly two hours old still counts; never more than two hours
+  // ahead, whatever a stamp from the future says. None when nothing in the file is fresh any more, or the
+  // server's time is unknown (NaN), when nothing was fresh to begin with.
+  const delay = nextExpiryDelay(view.file, view.now());
+  if (delay !== null) expiry = window.setTimeout(expire, delay);
 }
 
 function expire() {

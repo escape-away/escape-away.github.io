@@ -1,12 +1,14 @@
 /**
  * Free dates on a home's calendar, from the name-free availability.json the booking system publishes on
- * feed.escape-away.com. Pure rules with no imports, so `npm run test:availability` runs them in Node.
+ * feed.escape-away.com. Pure rules with no imports, and the capped read of the file's body, so
+ * `npm run test:availability` runs them in Node.
  *
  * The site never offers a taken night. Whatever it can't trust falls back to today's request flow, where
- * the team confirms the dates on WhatsApp: a file that is missing, unreadable or over two hours old, and a
- * home that is missing from it, has no check in the last two hours (the booking system sends none while one
- * of the home's sites isn't connected yet) or has no horizon. Ages are judged by the server's clock, read
- * from the response (serverNowFrom), not by the visitor's device.
+ * the team confirms the dates on WhatsApp: a file that is missing, unreadable, larger than the booking
+ * system ever writes (MAX_FILE_BYTES, MAX_HOMES) or over two hours old, and a home that is missing from it
+ * or can't be read (more than MAX_TAKEN taken stays, say), has no check in the last two hours (the booking
+ * system sends none while one of the home's sites isn't connected yet) or has no horizon. Ages are judged
+ * by the server's clock, read from the response (serverNowFrom), not by the visitor's device.
  *
  * Dates are YYYY-MM-DD strings, compared as text. A taken pair [start, end] is a stay's check-in and
  * check-out: it holds the nights from start up to end, not end itself, so a guest can leave on the morning
@@ -16,6 +18,20 @@
 
 /** How old the file, and each home's last check, may be before the site stops trusting them. */
 export const MAX_AGE_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Limits far above anything the booking system writes, so a broken or foreign file can never slow a
+ * visitor's page. A body longer than this many bytes is read no further, and counts as unreadable. Today's
+ * file, 21 homes with their stays merged, is a few kilobytes.
+ */
+export const MAX_FILE_BYTES = 256 * 1024;
+/** A file with more homes than this is unreadable. Raise it before the booking system holds this many. */
+export const MAX_HOMES = 200;
+/**
+ * A home with more taken stays than this can't be read, and shows on request. Touching stays come merged,
+ * so even two years of one-night stays, each with a free night after it, are under 400.
+ */
+export const MAX_TAKEN = 1000;
 
 /**
  * Clocks differ by a second or so. A stamp further ahead of "now" than this means the clock judging it is
@@ -59,9 +75,9 @@ function recent(stamp: string, nowMs: number) {
   return age >= -MAX_AHEAD_MS && age <= MAX_AGE_MS;
 }
 
-/** One home's entry, or null when any part of it can't be read. */
+/** One home's entry, or null when any part of it can't be read, or it has more than MAX_TAKEN taken stays. */
 function homeEntry(raw: unknown): HomeEntry | null {
-  if (!isRecord(raw) || !Array.isArray(raw.taken)) return null;
+  if (!isRecord(raw) || !Array.isArray(raw.taken) || raw.taken.length > MAX_TAKEN) return null;
   const { until, checkedAt } = raw;
   if (!(until === null || isDay(until)) || !(checkedAt === null || isStamp(checkedAt))) return null;
   const taken: [string, string][] = [];
@@ -75,22 +91,90 @@ function homeEntry(raw: unknown): HomeEntry | null {
 }
 
 /**
- * The fetched JSON as a file, or null when its top level can't be read. A home that can't be read is left
- * out, so it shows on request.
+ * The fetched JSON as a file, or null when its top level can't be read or it has more than MAX_HOMES homes.
+ * A home that can't be read is left out, so it shows on request.
  */
 export function parseAvailability(raw: unknown): AvailabilityFile | null {
   if (!isRecord(raw) || !isStamp(raw.generatedAt) || !isRecord(raw.homes)) return null;
+  const entries = Object.entries(raw.homes);
+  if (entries.length > MAX_HOMES) return null;
   const homes: [string, HomeEntry][] = [];
-  for (const [code, entry] of Object.entries(raw.homes)) {
+  for (const [code, entry] of entries) {
     const home = homeEntry(entry);
     if (home) homes.push([code, home]);
   }
   return { generatedAt: raw.generatedAt, homes: Object.fromEntries(homes) };
 }
 
+/**
+ * The body of the file's response, read until it ends, or null: when there is none, when it can't be read
+ * (offline, or cut off by the page's own timeout), or as soon as it passes `cap` bytes. The rest of a body
+ * that long is never downloaded.
+ */
+export async function readCapped(body: ReadableStream<Uint8Array> | null, cap: number = MAX_FILE_BYTES): Promise<Uint8Array | null> {
+  if (!body) return null;
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > cap) {
+        void reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+  const bytes = new Uint8Array(length);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return bytes;
+}
+
+/**
+ * The file from its body's bytes, or null: none, more than MAX_FILE_BYTES, not UTF-8 or not JSON, or a
+ * top level parseAvailability can't read.
+ */
+export function readAvailability(bytes: Uint8Array | null): AvailabilityFile | null {
+  if (!bytes || bytes.byteLength > MAX_FILE_BYTES) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    return null;
+  }
+  return parseAvailability(raw);
+}
+
 /** Whether the file was written in the last two hours, by the server's clock. */
 export function fileIsFresh(file: AvailabilityFile | null, nowMs: number): boolean {
   return file !== null && recent(file.generatedAt, nowMs);
+}
+
+/**
+ * How long, from nowMs by the server's clock, until the file or one of its homes next turns two hours old,
+ * plus a second (exactly two hours old still counts), and never more than two hours and a second, whatever a
+ * stamp from the future says. Null when nothing in it is fresh, or when the server's time is unknown (NaN).
+ * The soonest is found in one pass, never by spreading every home into Math.min.
+ */
+export function nextExpiryDelay(file: AvailabilityFile, nowMs: number): number | null {
+  let soonest = Number.POSITIVE_INFINITY;
+  const consider = (stamp: string | null) => {
+    if (stamp === null) return;
+    const at = Date.parse(stamp) + MAX_AGE_MS;
+    if (at >= nowMs && at < soonest) soonest = at;
+  };
+  consider(file.generatedAt);
+  for (const home of Object.values(file.homes)) consider(home.checkedAt);
+  return soonest === Number.POSITIVE_INFINITY ? null : Math.min(soonest - nowMs, MAX_AGE_MS) + 1000;
 }
 
 let cairoDays: Intl.DateTimeFormat | undefined;

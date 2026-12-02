@@ -1,21 +1,27 @@
-// Free-dates checks: reading availability.json, when a home falls back to today's request flow, how a
-// home's calendar treats taken nights, what the listing's request panel says and offers, and which homes
-// the search's dates hide. Nights are half-open, so a guest may check out on the morning the next stay
-// checks in, and days follow Cairo, as the booking system's do.
+// Free-dates checks: reading availability.json and its limits, when a home falls back to today's request
+// flow, how a home's calendar treats taken nights, what the listing's request panel says and offers, and
+// which homes the search's dates hide. Nights are half-open, so a guest may check out on the morning the
+// next stay checks in, and days follow Cairo, as the booking system's do.
 // Run: npm run test:availability   (Node 22.18+ reads the TypeScript rules directly)
 import assert from 'node:assert/strict';
 import {
   MAX_AGE_MS,
+  MAX_FILE_BYTES,
+  MAX_HOMES,
+  MAX_TAKEN,
   allShownFree,
   cairoDay,
   dayView,
   fileIsFresh,
   homeCalendar,
+  nextExpiryDelay,
   nightTaken,
   panelNote,
   parseAvailability,
   pickDay,
   primaryAction,
+  readAvailability,
+  readCapped,
   serverNowFrom,
   showOnDates,
   stayState,
@@ -26,6 +32,15 @@ const problems = [];
 const check = (name, fn) => {
   try {
     fn();
+    passed += 1;
+  } catch (err) {
+    problems.push(`${name}: ${err.message}`);
+  }
+};
+/** The same for a check that reads a body: awaited, so the count below includes it. */
+const checkAsync = async (name, fn) => {
+  try {
+    await fn();
     passed += 1;
   } catch (err) {
     problems.push(`${name}: ${err.message}`);
@@ -100,6 +115,95 @@ check('parse_drops_bad_home', () => {
   assert.deepEqual(Object.keys(parsed.homes), ['CA-LVR-001', 'TB-LAI-001']);
   assert.deepEqual(parsed.homes['CA-LVR-001'], home(now - 5 * MINUTE));
   assert.deepEqual(homeCalendar(parsed, 'CA-MDN-001', now), request('missing-home'));
+});
+
+// ---------- The file's limits: far above what the booking system writes ----------
+const bytesOf = (text) => new TextEncoder().encode(text);
+/** A file's JSON, padded with spaces (which JSON allows) to exactly `size` bytes. */
+const padded = (raw, size) => {
+  const text = JSON.stringify(raw);
+  assert.ok(size >= text.length, `the file is already ${text.length} bytes`);
+  return bytesOf(text + ' '.repeat(size - text.length));
+};
+/** A home as the booking system writes one it can't vouch for: the smallest a home can be. */
+const unknownHome = { taken: [], until: null, checkedAt: null };
+
+check('homes_over_the_cap_unreadable', () => {
+  const homes = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`T-CAP-${String(i).padStart(3, '0')}`, unknownHome]));
+  const atCap = parseAvailability(file(now - 2 * MINUTE, homes(MAX_HOMES)));
+  assert.equal(Object.keys(atCap.homes).length, MAX_HOMES);
+  // One home more, and the whole file can't be read: today's request flow everywhere.
+  assert.equal(parseAvailability(file(now - 2 * MINUTE, homes(MAX_HOMES + 1))), null);
+});
+
+check('taken_over_the_cap_drops_the_home', () => {
+  // One-night stays, each with a free night after it, from 1 December: as many as a home may have, and one more.
+  const stays = (n) => Array.from({ length: n }, (_, i) => [addDays('2026-12-01', 2 * i), addDays('2026-12-01', 2 * i + 1)]);
+  const parsed = parseAvailability(
+    file(now - 2 * MINUTE, {
+      'CA-LVR-001': home(now - 5 * MINUTE, { taken: stays(MAX_TAKEN) }),
+      'CA-MDN-001': home(now - 5 * MINUTE, { taken: stays(MAX_TAKEN + 1) }),
+      'GN-GCR-001': home(now - 5 * MINUTE),
+    }),
+  );
+  assert.deepEqual(Object.keys(parsed.homes), ['CA-LVR-001', 'GN-GCR-001']);
+  assert.equal(parsed.homes['CA-LVR-001'].taken.length, MAX_TAKEN);
+  // The home over the cap can't be read, so it shows on request, like a home missing from the file.
+  assert.deepEqual(homeCalendar(parsed, 'CA-MDN-001', now), request('missing-home'));
+  assert.equal(homeCalendar(parsed, 'GN-GCR-001', now).mode, 'dates');
+});
+
+check('body_over_the_cap_unreadable', () => {
+  const raw = file(now - 2 * MINUTE, { 'CA-LVR-001': home(now - 5 * MINUTE) });
+  // A body of exactly MAX_FILE_BYTES bytes is read; a byte more, and the file can't be read.
+  assert.deepEqual(readAvailability(padded(raw, MAX_FILE_BYTES)), parseAvailability(raw));
+  assert.equal(readAvailability(padded(raw, MAX_FILE_BYTES + 1)), null);
+  // No body, bytes that aren't UTF-8, text that isn't JSON, or JSON that isn't the file: unreadable too.
+  assert.equal(readAvailability(null), null);
+  assert.equal(readAvailability(Uint8Array.of(0x7b, 0xff, 0x7d)), null);
+  assert.equal(readAvailability(bytesOf('not json')), null);
+  assert.equal(readAvailability(bytesOf('{"generatedAt": "x", "homes": {}}')), null);
+});
+
+await checkAsync('body_read_stops_past_the_cap', async () => {
+  // As a response's body arrives: whole, up to the cap, whether in one piece or several.
+  const text = 'x'.repeat(MAX_FILE_BYTES);
+  const read = await readCapped(new Response(text).body);
+  assert.equal(read?.byteLength, MAX_FILE_BYTES);
+  assert.equal(new TextDecoder().decode(read), text);
+  const pieces = new ReadableStream({
+    start(controller) {
+      for (const piece of ['{"generatedAt":', ' "x", ', '"homes": {}}']) controller.enqueue(bytesOf(piece));
+      controller.close();
+    },
+  });
+  assert.equal(new TextDecoder().decode(await readCapped(pieces)), '{"generatedAt": "x", "homes": {}}');
+  // Not a byte more.
+  assert.equal(await readCapped(new Response(`${text}x`).body), null);
+  // A body that never ends stops being downloaded once it passes the cap.
+  let pulls = 0;
+  let cancelled = false;
+  const endless = new ReadableStream({
+    pull(controller) {
+      pulls += 1;
+      controller.enqueue(new Uint8Array(64 * 1024));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  assert.equal(await readCapped(endless), null);
+  assert.equal(cancelled, true);
+  assert.ok(pulls < MAX_FILE_BYTES / (64 * 1024) + 4, `${pulls} pieces pulled`);
+  // No body, or one cut off half way (offline, or the page's own timeout).
+  assert.equal(await readCapped(null), null);
+  const cut = new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytesOf('{"generatedAt"'));
+      controller.error(new Error('connection reset'));
+    },
+  });
+  assert.equal(await readCapped(cut), null);
 });
 
 // ---------- When a home falls back to the request flow ----------
@@ -264,6 +368,32 @@ check('no_server_date_is_request', () => {
   }
 });
 
+check('next_expiry_takes_the_soonest', () => {
+  // The fresh file: written 2 minutes ago, its home checked 5 minutes ago, so the home turns two hours old
+  // first, in 1 h 55 min, and the page wakes a second after.
+  assert.equal(nextExpiryDelay(fresh, now), MAX_AGE_MS - 5 * MINUTE + 1000);
+  // Among as many homes as a file may have, the soonest wins, wherever it is; a home never checked, and one
+  // two hours old already, don't count.
+  const many = Object.fromEntries(
+    Array.from({ length: MAX_HOMES }, (_, i) => [`T-EXP-${String(i).padStart(3, '0')}`, home(now - ((i * 7) % 60) * MINUTE)]),
+  );
+  many['T-EXP-150'] = home(now - 61 * MINUTE);
+  many['T-EXP-151'] = { taken: [], until: null, checkedAt: null };
+  many['T-EXP-152'] = home(now - MAX_AGE_MS - MINUTE);
+  const big = parseAvailability(file(now - 2 * MINUTE, many));
+  assert.equal(Object.keys(big.homes).length, MAX_HOMES);
+  assert.equal(nextExpiryDelay(big, now), MAX_AGE_MS - 61 * MINUTE + 1000);
+  // Nothing fresh: nothing to wake for. Nor when the server's time can't be told.
+  const old = parseAvailability(file(now - MAX_AGE_MS - MINUTE, { 'CA-LVR-001': home(now - MAX_AGE_MS - 4 * MINUTE) }));
+  assert.equal(nextExpiryDelay(old, now), null);
+  assert.equal(nextExpiryDelay(fresh, Number.NaN), null);
+  // Exactly two hours old still counts: a second from now.
+  assert.equal(nextExpiryDelay(parseAvailability(file(now - MAX_AGE_MS, {})), now), 1000);
+  // Stamps from the future never put the wake-up more than two hours and a second away.
+  const ahead = parseAvailability(file(now + 30 * MINUTE, { 'CA-LVR-001': home(now + 40 * MINUTE) }));
+  assert.equal(nextExpiryDelay(ahead, now), MAX_AGE_MS + 1000);
+});
+
 check('cairo_day_cuts_device_day', () => {
   // 22:30 in London on 1 December is 00:30 on 2 December in Cairo. The file starts at Cairo's day, so last
   // night, with a guest in the home, isn't in it: on a device still on 1 December it mustn't look free.
@@ -413,5 +543,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  `test-availability: ${passed} checks passed (the file, falling back to requests, taken nights, whose clock, Cairo's day, the request panel, the search's dates).`,
+  `test-availability: ${passed} checks passed (the file and its limits, falling back to requests, taken nights, whose clock, Cairo's day, the request panel, the search's dates).`,
 );
