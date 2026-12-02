@@ -3,7 +3,7 @@
 import { Children, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
-import { fileIsFresh, showOnDates, stayState } from '@/lib/availability';
+import { allShownFree, fileIsFresh, showOnDates, stayState } from '@/lib/availability';
 import { matches, whereKind, type ExplorerItem, type FilterOptions, type Option } from '@/lib/explorer';
 import { onMapViewRequest } from '@/lib/explorer-view';
 import { formatNumber } from '@/lib/format';
@@ -72,8 +72,9 @@ type Props = {
  *
  * Once the booking system's free dates arrive (useAvailability) and can be trusted, the search's dates
  * hide the stays whose calendars show them taken. Stays on request still show, and the team confirms
- * their dates; only when every stay shown is free does the line under the count say so. Where the free
- * dates can't be trusted, the dates hide nothing, as before, with a line that says so.
+ * their dates; only when some stays are shown and every one of them is free does the line under the
+ * count say so. Where the free dates can't be trusted, the dates hide nothing, as before, with a line
+ * that says so.
  */
 export function StaysExplorer({ items, areas, compounds, options, children }: Props) {
   const t = useTranslations('explorer');
@@ -138,10 +139,11 @@ export function StaysExplorer({ items, areas, compounds, options, children }: Pr
     [items, s, kind, query, savedView, onDates],
   );
   /**
-   * Every stay shown is free on the dates, so the line under the count can say so. While any of them is on
-   * request (not in the file, not checked for two hours, no horizon, or dates past it), today's line stays.
+   * Some stays are shown and every one of them is free on the dates, so the line under the count can say so.
+   * With none shown, the empty list says so; while any shown is on request (not in the file, not checked for
+   * two hours, no horizon, or dates past it), today's line stays.
    */
-  const allFree = onDates !== null && fits.every((fit, i) => !fit || onDates[i].free);
+  const allFree = allShownFree(onDates, fits);
   const count = matching.length;
   const filters = filterCount(s);
   const searching = Boolean(s.where || s.collection || s.adults + s.children || filters || datesOn);

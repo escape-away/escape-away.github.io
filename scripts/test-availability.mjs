@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import {
   MAX_AGE_MS,
+  allShownFree,
   cairoDay,
   dayView,
   fileIsFresh,
@@ -384,6 +385,27 @@ check('show_on_dates_hides_only_taken', () => {
     assert.equal(showOnDates(cal, checkin, checkout), true, range(checkin, checkout));
   }
   assert.equal(showOnDates(null, '2026-11-28', '2026-12-02'), true);
+});
+
+check('dates_free_line_needs_a_home_shown', () => {
+  // The line under the count says the homes shown are free on the dates only when the search shows some
+  // and every one of them is free. One answer per home, in the search's order.
+  const free = { free: true };
+  const onRequest = { free: false };
+  assert.equal(allShownFree([free, free], [true, true]), true);
+  // A home the search leaves out doesn't count, free or not.
+  assert.equal(allShownFree([free, onRequest], [true, false]), true);
+  // While any home shown is on request, today's line stays.
+  assert.equal(allShownFree([free, onRequest], [true, true]), false);
+  // When the dates (or the rest of the search) hide every home, nothing is shown: "No stays match" says it all.
+  assert.equal(allShownFree([free, onRequest], [false, false]), false);
+  assert.equal(allShownFree([free], [false]), false);
+  assert.equal(allShownFree([], []), false);
+  // Without the dates in the search (no dates, or a file still loading, failed or two hours old): today's line.
+  assert.equal(allShownFree(null, [true, true]), false);
+  assert.equal(allShownFree(null, [false]), false);
+  // A home shown without an answer is never counted free.
+  assert.equal(allShownFree([free], [true, true]), false);
 });
 
 if (problems.length) {

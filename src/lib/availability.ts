@@ -225,3 +225,14 @@ export function showOnDates(cal: HomeCalendar | null, checkin: string, checkout:
   if (!cal || !checkin || !checkout) return true;
   return stayState(cal, checkin, checkout) !== 'taken';
 }
+
+/**
+ * Whether the line under the search's count can say the homes shown are free on the dates. `onDates` is one
+ * answer per home, in the search's order, or null while the dates aren't part of the search; `shown` says
+ * which homes the search shows. Only when at least one home is shown and every one of them is free: with
+ * none shown, "no stays match" says it all, and while any shown home is on request, today's line stays.
+ */
+export function allShownFree(onDates: readonly { free: boolean }[] | null, shown: readonly boolean[]): boolean {
+  if (onDates === null || !shown.some(Boolean)) return false;
+  return shown.every((isShown, i) => !isShown || onDates[i]?.free === true);
+}
