@@ -44,12 +44,13 @@
     {
       "slot": "dest-taba",
       "status": "original",
-      "file": "photos/site/dest-taba.jpg",
+      "file": "photos/units/tb-lai-001/08.jpg",
       "alt": {
-        "en": "Cushioned seating under a reed shade on the beach at sunset, with the Gulf of Aqaba beyond",
-        "ar": "جلسة بمساند تحت مظلة من البوص على الشاطئ وقت الغروب، وخلفها خليج العقبة"
+        "en": "Low cushioned seating and lanterns on the sand at dusk, with the camp’s huts and the Sinai mountains behind",
+        "ar": "جلسات أرضية بمساند وفوانيس على الرمل وقت المغرب، وخلفها أكواخ المخيم وجبال سيناء"
       },
-      "source": "Escape Away’s Airbnb listing 1788411943986491303 (TB-LAI-001)"
+      "source": "Escape Away’s Airbnb listing 1788411943986491303 (TB-LAI-001)",
+      "note": "The listing’s photo 08, so the destination tile and the listing’s lead photo differ."
     },
     {
       "slot": "coll-city",
@@ -104,7 +105,9 @@
       "alt": {
         "en": "Interior sketches, fabric swatches and a glass vase on a concrete desk",
         "ar": "رسومات تصميم داخلي وعينات أقمشة وفازة زجاجية على مكتب خرساني"
-      }
+      },
+      "file": "photos/site/owner-design.jpg",
+      "note": "Local copy of the Unsplash photo with the brand lettering on the notebook retouched out."
     },
     {
       "slot": "owner-style",
@@ -250,7 +253,8 @@
         "en": "Living room, Two-bedroom apartment in Lake View Residence",
         "ar": "الصالة، شقة بغرفتي نوم في ليك فيو ريزيدنس"
       },
-      "source": "Escape Away’s Airbnb listing 1790016742745408131"
+      "source": "Escape Away’s Airbnb listing 1790016742745408131",
+      "note": "The streaming logo on the TV screen was retouched out; the screen reads as switched off."
     },
     {
       "slot": "unit-CA-LVR-001-02",
@@ -450,7 +454,11 @@
         "en": "Seaside lounge at sunset, Sea and mountain view cabin at Laila camp",
         "ar": "جلسة على البحر وقت الغروب، كابينة بإطلالة على البحر والجبل في مخيم ليلى"
       },
-      "source": "Escape Away’s Airbnb listing 1788411943986491303"
+      "source": "Escape Away’s Airbnb listing 1788411943986491303",
+      "crop": {
+        "bottom": 0.34
+      },
+      "note": "Cropped above the front table, where a paperback lay in frame."
     },
     {
       "slot": "unit-TB-LAI-001-02",

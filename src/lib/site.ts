@@ -44,7 +44,7 @@ export const site = {
   /** The same number in the international format structured data and links use. */
   phoneE164: '+201007009505',
   phoneHref: 'tel:+201007009505',
-  email: 'escapeawayhospitality@gmail.com',
+  email: 'Medhat@escape-away.com',
   instagram: 'https://www.instagram.com/escapeawayhospitality/',
   instagramHandle: '@escapeawayhospitality',
   /**

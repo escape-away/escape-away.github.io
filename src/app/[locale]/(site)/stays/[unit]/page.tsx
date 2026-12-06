@@ -9,7 +9,7 @@ import type { ExplorerPhoto } from '@/lib/explorer';
 import { formatNumber } from '@/lib/format';
 import { imageSlot } from '@/lib/images';
 import { reviewsOf } from '@/lib/reviews';
-import { pageMetadata, titleText } from '@/lib/seo';
+import { ogImage, pageMetadata, titleText } from '@/lib/seo';
 import { site } from '@/lib/site';
 import { jsonLd, listingStructuredData } from '@/lib/structured-data';
 import { compoundName, getUnit, units, type Unit } from '@/lib/units';
@@ -47,9 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     path: `/stays/${unit.slug}`,
     title: titleText(unit.name[locale]),
     description: unit.description[locale],
-    image: lead
-      ? { url: `${site.url}/img/${lead.slot}/1440.webp`, width: 1440, height: Math.round((lead.height * 1440) / lead.width), alt: lead.alt }
-      : undefined,
+    image: lead ? ogImage(lead.slot, locale) : undefined,
   });
 }
 

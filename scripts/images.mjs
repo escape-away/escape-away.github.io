@@ -54,6 +54,13 @@ async function originalOf(slot) {
 
 const { slots } = JSON.parse(await readFile(join(root, 'data', 'images.json'), 'utf8'));
 const manifest = {};
+
+// The pictures a shared link shows (WhatsApp, Facebook, X) are 1200 by 630, the landscape size those
+// apps expect, cropped around the most eventful part of the photo, as a JPEG every app reads. Made only
+// for the slots pages share: the hero, the owners photo, each destination's photo and each stay's lead.
+const { units } = JSON.parse(await readFile(join(root, 'data', 'units.json'), 'utf8'));
+const { destinations } = JSON.parse(await readFile(join(root, 'data', 'destinations.json'), 'utf8'));
+const SHARE = new Set(['hero-01', 'owner-design', ...destinations.map((d) => d.photo), ...units.map((u) => u.photos[0])]);
 let written = 0;
 let skipped = 0;
 
@@ -112,6 +119,16 @@ for (const slot of slots) {
       }
       const resized = photo().resize({ width: Math.min(width, sourceWidth), withoutEnlargement: true });
       await resized[format.ext](format.options).toFile(out);
+      written += 1;
+    }
+  }
+  if (SHARE.has(slot.slot)) {
+    const out = join(outDir, 'share.jpg');
+    if (oldStamp !== stamp || !(await exists(out))) {
+      await photo()
+        .resize(1200, 630, { fit: 'cover', position: sharp.strategy.attention })
+        .jpeg({ quality: 82, mozjpeg: true })
+        .toFile(out);
       written += 1;
     }
   }

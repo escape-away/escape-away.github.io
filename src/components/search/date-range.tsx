@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
 import { formatNumber } from '@/lib/format';
@@ -32,9 +32,13 @@ type Props = {
  */
 export function DateRange({ locale, open, checkin, checkout, onChange, onDone }: Props) {
   const t = useTranslations('search');
-  const today = useMemo(todayISO, []);
-  const [month, setMonth] = useState(() => monthOf(checkin || today));
-  const [focus, setFocus] = useState(checkin || today);
+  // Today is the visitor's, never the build's. The pages are built ahead of time (and again each
+  // morning), so the calendar draws nothing that depends on the date until the browser knows it:
+  // otherwise the built page's month and greyed-out days stay on screen until the next build.
+  // Opening re-reads it, for a page left open overnight.
+  const [today, setToday] = useState('');
+  const [month, setMonth] = useState('');
+  const [focus, setFocus] = useState('');
   const [wide, setWide] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const keyboardMove = useRef(false);
@@ -48,22 +52,26 @@ export function DateRange({ locale, open, checkin, checkout, onChange, onDone }:
   }, []);
 
   useEffect(() => {
-    if (!open) return;
-    const start = checkin || today;
+    const now = todayISO();
+    // A check-in date that has already passed (an old link) doesn't pull the calendar into the past.
+    const start = checkin && checkin >= now ? checkin : now;
+    setToday(now);
     setFocus(start);
     setMonth(monthOf(start));
-    keyboardMove.current = true;
     // Opening moves focus into the calendar so the arrow keys work straight away.
+    if (open) keyboardMove.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-
-  const months = wide ? [month, addMonths(month, 1)] : [month];
 
   useEffect(() => {
     if (!open || !keyboardMove.current) return;
     keyboardMove.current = false;
     grid.current?.querySelector<HTMLButtonElement>(`[data-date="${focus}"]`)?.focus({ preventScroll: true });
   }, [focus, month, open]);
+
+  if (!today || !month) return <div className="cal" ref={grid} />;
+
+  const months = wide ? [month, addMonths(month, 1)] : [month];
 
   const titles = calendarFormat(locale, { month: 'long', year: 'numeric' });
   const dayLabel = calendarFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });

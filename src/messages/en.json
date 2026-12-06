@@ -12,6 +12,8 @@
     "stays": "Stays",
     "destinations": "Destinations",
     "owners": "Owners",
+    "faq": "FAQ",
+    "contact": "Contact",
     "whatsapp": "WhatsApp",
     "menu": "Menu",
     "closeMenu": "Close the menu",
@@ -20,7 +22,7 @@
   "home": {
     "h1Light": "Stays across Egypt,",
     "h1Bold": "booked direct.",
-    "lead": "Homes in Cairo, El Gouna and Taba, prepared and run by the team behind 400+ stays across Egypt."
+    "lead": "Homes in Cairo, El Gouna and Taba, prepared and run by the team that manages 400+ homes across Egypt."
   },
   "search": {
     "label": "Find a stay",
@@ -96,8 +98,8 @@
     "optionCount": "{count, plural, =0 {no stays} one {# stay} other {# stays}}",
     "amenities": "Amenities",
     "price": "Price a night",
-    "priceMin": "From",
-    "priceMax": "Up to",
+    "priceMin": "Min price",
+    "priceMax": "Max price",
     "noMin": "Any",
     "noMax": "Any",
     "pricesNote": "Starting prices in US dollars; pounds are approximate. The team confirms the price for your dates.",
@@ -129,12 +131,13 @@
   "trust": {
     "titleLight": "Every home,",
     "titleBold": "carefully prepared.",
-    "numbers": "Escape Away manages <b>400+ homes</b>, generated <b>EGP 50 million</b> in revenue in 2025, and answers guests <b>24/7</b>.",
+    "numbers": "Escape Away manages <b>400+ homes</b> and answers guests <b>24/7</b>.",
     "promise1": "Fast check-in",
     "promise2": "Hotel-quality bedding",
     "promise3": "Professional cleaning",
     "promise4": "Support around the clock",
     "quoteBy": "{name}, guest",
+    "reviewsLabel": "What guests say",
     "platforms": "Escape Away homes are also listed on Airbnb, Booking.com, Google, Agoda and Property Finder.",
     "airbnb": "Rated <b>{value}</b> out of 5 on Airbnb, from {count, plural, one {# guest review} other {# guest reviews}}.",
     "airbnbLink": "Read them on Airbnb"
@@ -282,6 +285,8 @@
     "a4": "Yes. Escape Away runs short and medium stays; ask the team for monthly stays.",
     "q5": "Is someone there if I need help during my stay?",
     "a5": "Yes. Guest support runs around the clock, every day.",
+    "q8": "What’s in every home?",
+    "a8": "Wi-Fi, air conditioning, parking, hot water and a hair dryer, plus towels, bed sheets, soap and toilet paper. Each stay’s page lists everything else it has.",
     "q6": "What does Escape Away manage?",
     "a6": "Reservations, listings and pricing, guest communication, housekeeping, maintenance and photography, with reporting for the owner.",
     "q7": "My unit is already furnished. Can you still take it?",
@@ -412,7 +417,7 @@
     "cta": "Talk to us on WhatsApp",
     "ctaEstimate": "Ask for an estimate",
     "listTitle": "List your unit",
-    "listLead": "Escape Away manages 400+ homes in Cairo, Sheikh Zayed, the North Coast, El Alamein, El Gouna and Taba. Tell us about yours.",
+    "listLead": "Escape Away manages 400+ homes in Cairo, Sheikh Zayed, the North Coast, El Alamein, El Gouna and Taba, and generated EGP 50 million in revenue in 2025. Tell us about yours.",
     "whatsappText": "Hello Escape Away, I have a unit I’d like you to manage.",
     "metaTitle": "List your unit: short-stay management in Egypt",
     "reassure": "Takes about a minute. Phone photos are fine, and if you live abroad the team can see the unit on a video call.",
@@ -463,7 +468,10 @@
     }
   },
   "footer": {
-    "line": "See you on your next stay.",
+    "line": "Managed homes for short and medium stays across Egypt.",
+    "whatsapp": "WhatsApp us",
+    "instagram": "Instagram",
+    "map": "Open the office on Google Maps",
     "destinations": "Destinations",
     "company": "Escape Away",
     "legal": "Legal",

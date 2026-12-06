@@ -3,16 +3,14 @@ import { routing, type Locale } from '@/i18n/routing';
 import { imageSlot } from './images';
 import { site } from './site';
 
-/** A photo slot as the picture a shared link shows (WhatsApp, Facebook, X), at 1440 px wide. */
+/**
+ * A photo slot as the picture a shared link shows (WhatsApp, Facebook, X): the 1200 by 630 JPEG that
+ * scripts/images.mjs makes for the slots pages share.
+ */
 export function ogImage(slot: string, locale: Locale) {
   const image = imageSlot(slot);
   if (!image) return undefined;
-  return {
-    url: `${site.url}/img/${slot}/1440.webp`,
-    width: 1440,
-    height: Math.round((image.height * 1440) / image.width),
-    alt: image.alt[locale],
-  };
+  return { url: `${site.url}/img/${slot}/share.jpg`, width: 1200, height: 630, alt: image.alt[locale] };
 }
 
 /** A path inside a locale, in the trailing-slash form the static export writes. */

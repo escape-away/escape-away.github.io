@@ -12,6 +12,10 @@ export async function SiteHeader({ locale }: { locale: Locale }) {
     { key: 'stays', href: { pathname: '/', hash: 'stays' }, label: t('stays') },
     { key: 'destinations', href: { pathname: '/', hash: 'destinations' }, label: t('destinations') },
     { key: 'owners', href: '/owners', label: t('owners') },
+    // In the bar from laptops up only, where they fit beside the compact search; the phone menu and
+    // the footer carry them everywhere.
+    { key: 'faq', href: { pathname: '/', hash: 'faq' }, label: t('faq'), wide: true },
+    { key: 'contact', href: '/contact', label: t('contact'), wide: true },
   ] as const;
 
   return (
@@ -28,8 +32,8 @@ export async function SiteHeader({ locale }: { locale: Locale }) {
         <nav aria-label={t('primary')} className="hidden md:block">
           <ul className="flex items-center gap-7 text-[length:var(--text-small)]">
             {items.map((item) => (
-              <li key={item.key}>
-                <Link href={item.href} className="link-underline inline-flex min-h-11 items-center">
+              <li key={item.key} className={'wide' in item ? 'hidden lg:block' : undefined}>
+                <Link href={item.href} className="link-underline inline-flex min-h-11 items-center whitespace-nowrap">
                   {item.label}
                 </Link>
               </li>

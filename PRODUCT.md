@@ -43,7 +43,7 @@ One company prepares and runs every home from start to finish: design (2D and 3D
 - Holiday escapes (Gouna, North Coast): studios, 1 to 6 bedroom apartments and villas, 25 to 600 sqm, short stays. City living (New Cairo): studios and 1 to 2 bedroom apartments, 35 to 100 sqm, short and medium stays.
 - Unit mix from the profile: 1-bedroom 35.3%, 2-bedroom 27.4%, studios 17.4%, 3-bedroom+ 12.4%, villas 7.5%.
 - Payment is a Paymob link sent by the team after it confirms availability. Later: Paymob checkout on the site with a hold on the dates.
-- Office: Katameya Dunes, Office 42 (New Cairo). Phone +20 100 700 9505. Email escapeawayhospitality@gmail.com. Instagram @escapeawayhospitality.
+- Office: Katameya Dunes, Office 42 (New Cairo). Phone +20 100 700 9505. Email Medhat@escape-away.com. Instagram @escapeawayhospitality.
 
 ## Capabilities and Constraints
 

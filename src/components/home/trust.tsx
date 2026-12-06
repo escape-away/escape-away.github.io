@@ -1,21 +1,23 @@
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
+import { Link } from '@/i18n/navigation';
+import { calendarFormat, fromISO } from '@/lib/dates';
 import { formatNumber, intlLocale } from '@/lib/format';
-import { companyReviews } from '@/lib/reviews';
+import { featuredReviews } from '@/lib/reviews';
 import { site } from '@/lib/site';
+import { units } from '@/lib/units';
 import { SectionTitle } from '../section-title';
 
 /**
- * Proof, told plainly: the company profile's three real figures in one sentence (never a stat strip),
- * its guest promises, one short quote from a guest (in the page's language when a guest wrote in it), the
- * Airbnb rating with a link to read every review there, and where else the homes are listed.
+ * Proof, told plainly: the company's real figures in one sentence (never a stat strip), its guest
+ * promises in an even two-by-two grid, three real reviews (the guest's first name, the month and the
+ * home they stayed in, in the page's language first), the Airbnb rating with a link to read every
+ * review there, and where else the homes are listed.
  */
 export async function Trust({ locale }: { locale: Locale }) {
   const t = await getTranslations({ locale, namespace: 'trust' });
-  const company = companyReviews();
-  // The quote is set large, so it is a short one: the first in the page's language that fits.
-  const fits = (r: (typeof company)[number]) => r.text.length <= 160;
-  const quote = company.find((r) => r.lang === locale && fits(r)) ?? company.find(fits) ?? company[0];
+  const picks = featuredReviews(locale);
+  const month = calendarFormat(locale, { month: 'long', year: 'numeric' });
   const { airbnb } = site;
 
   return (
@@ -31,13 +33,33 @@ export async function Trust({ locale }: { locale: Locale }) {
           </ul>
         </div>
         <div className="trust__side">
-          {quote ? (
-            <figure className="trust__quote">
-              <blockquote lang={quote.lang} dir={quote.lang === 'ar' ? 'rtl' : 'ltr'}>
-                <p>&ldquo;{quote.text}&rdquo;</p>
-              </blockquote>
-              <figcaption>{t('quoteBy', { name: quote.name[locale] })}</figcaption>
-            </figure>
+          {picks.length ? (
+            <ul className="trust__reviews" aria-label={t('reviewsLabel')}>
+              {picks.map((r) => {
+                const home = units.find((u) => u.code === r.unit);
+                return (
+                  <li key={r.id}>
+                    <figure className="trust__quote">
+                      <blockquote lang={r.lang} dir={r.lang === 'ar' ? 'rtl' : 'ltr'}>
+                        <p>&ldquo;{r.text}&rdquo;</p>
+                      </blockquote>
+                      <figcaption>
+                        {r.name[locale]}
+                        <span className="tabular"> · {month.format(fromISO(`${r.date!.slice(0, 7)}-01`))}</span>
+                        {home ? (
+                          <>
+                            {' · '}
+                            <Link href={`/stays/${home.slug}`} className="trust__home">
+                              {home.name[locale]}
+                            </Link>
+                          </>
+                        ) : null}
+                      </figcaption>
+                    </figure>
+                  </li>
+                );
+              })}
+            </ul>
           ) : null}
           <p className="trust__rating">
             {t.rich('airbnb', {

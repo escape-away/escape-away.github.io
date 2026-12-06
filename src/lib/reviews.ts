@@ -1,4 +1,5 @@
 import raw from '@data/reviews.json';
+import type { Locale } from '@/i18n/routing';
 import type { Localized } from './destinations';
 import { units } from './units';
 
@@ -42,6 +43,21 @@ export const reviews = validate(raw.reviews as Review[]);
 export const reviewsOf = (code: string) => reviews.filter((r) => r.unit === code);
 
 export const companyReviews = () => reviews.filter((r) => r.unit === null);
+
+/**
+ * Up to three reviews for the homepage: real, dated reviews of a listed home, long enough to say
+ * something and short enough for a column. The page's language comes first, then the newest, one per
+ * home before any home appears twice.
+ */
+export function featuredReviews(locale: Locale, max = 3) {
+  const ordered = reviews
+    .filter((r) => r.unit && r.date && r.text.length >= 40 && r.text.length <= 260)
+    .sort((a, b) => Number(b.lang === locale) - Number(a.lang === locale) || b.date!.localeCompare(a.date!));
+  const picked: Review[] = [];
+  for (const r of ordered) if (picked.length < max && !picked.some((p) => p.unit === r.unit)) picked.push(r);
+  for (const r of ordered) if (picked.length < max && !picked.includes(r)) picked.push(r);
+  return picked;
+}
 
 /** The average of the reviews that carry a score, to one decimal, with how many there are. */
 export function ratingOf(list: Review[]) {

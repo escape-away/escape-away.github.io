@@ -16,11 +16,12 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
 
   return (
     <footer id="site-footer" className="site-footer ground-navy">
-      {/* On phones the two link lists sit side by side, so the footer stays short. */}
-      <div className="wrap grid grid-cols-2 gap-x-8 gap-y-12 py-16 md:grid-cols-12">
+      {/* On phones the two link lists sit side by side, so the footer stays short. The ice hairline on
+          top marks where the answers end and the footer starts, both on navy. */}
+      <div className="wrap grid grid-cols-2 gap-x-8 gap-y-12 border-t border-ice/40 py-16 md:grid-cols-12">
         <div className="col-span-2 grid content-start gap-5 md:col-span-4">
           <EaMark className="text-cream" />
-          <p className="t-subtitle max-w-[18ch]">{t('line')}</p>
+          <p className="t-subtitle max-w-[24ch]">{t('line')}</p>
         </div>
 
         <nav aria-labelledby="footer-destinations" className="md:col-span-2">
@@ -81,19 +82,30 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
             <span dir="ltr" className="justify-self-start">
               {site.legalName}
             </span>
-            <span>{address.street}</span>
-            <span>{address.locality}</span>
+            <a
+              href={site.office.profileUrl || site.office.areaMapUrl}
+              target="_blank"
+              rel="noopener"
+              className="link-underline grid min-h-11 content-center justify-self-start no-underline"
+            >
+              <span>
+                {address.street}
+                <span className="sr-only">{locale === 'ar' ? '، ' : ', '}</span>
+              </span>
+              <span>{address.locality}</span>
+              <span className="sr-only">{locale === 'ar' ? '، ' : ', '}{t('map')}</span>
+            </a>
             <a href={site.phoneHref} dir="ltr" className={`${linkClass} justify-self-start tabular`}>
               {site.phone}
             </a>
             <a href={whatsappLink()} target="_blank" rel="noopener" className={`${linkClass} justify-self-start`}>
-              {nav('whatsapp')}
+              {t('whatsapp')}
             </a>
             <a href={`mailto:${site.email}`} dir="ltr" className={`${linkClass} justify-self-start break-words`}>
               <EmailText email={site.email} />
             </a>
-            <a href={site.instagram} target="_blank" rel="noopener" dir="ltr" className={`${linkClass} justify-self-start`}>
-              {site.instagramHandle}
+            <a href={site.instagram} target="_blank" rel="noopener" className={`${linkClass} justify-self-start gap-2`}>
+              {t('instagram')} <bdi dir="ltr">{site.instagramHandle}</bdi>
             </a>
           </address>
         </div>

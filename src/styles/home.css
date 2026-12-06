@@ -582,23 +582,29 @@
   text-wrap: pretty;
 }
 .trust__numbers strong { font-weight: var(--weight-display-bold); }
+/* The four promises in an even two-by-two grid, so no line is left with one item. */
 .trust__promises {
   list-style: none;
   margin: var(--space-6) 0 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  gap: var(--space-3) var(--space-7);
   color: var(--color-ink-muted);
 }
-.trust__promises li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.trust__promises li { display: flex; align-items: baseline; gap: var(--space-2); }
 .trust__promises li::before {
   content: "";
+  flex: none;
   inline-size: 6px;
   block-size: 6px;
   border-radius: 50%;
   background: var(--color-rule);
+  transform: translateY(-0.15em);
 }
+/* Three real reviews, stacked with hairlines between them. */
+.trust__reviews { list-style: none; margin: 0; padding: 0; display: grid; }
+.trust__reviews > li + li { margin-block-start: var(--space-5); padding-block-start: var(--space-5); border-block-start: 1px solid rgb(59 45 33 / 0.15); }
 .trust__quote { margin: 0; }
 .trust__quote blockquote {
   margin: 0;
@@ -607,11 +613,18 @@
   font-family: var(--font-display);
   font-variation-settings: var(--display-variation);
   font-weight: 300;
-  font-size: var(--text-subtitle);
-  line-height: 1.3;
+  font-size: var(--text-lead);
+  line-height: 1.4;
   letter-spacing: -0.01em;
 }
-.trust__quote figcaption { margin-block-start: var(--space-4); font-size: var(--text-small); color: var(--color-ink-muted); }
+.trust__quote figcaption { margin-block-start: var(--space-3); font-size: var(--text-small); color: var(--color-ink-muted); }
+.trust__home {
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.trust__home:hover { text-decoration-thickness: 2px; }
 .trust__side { display: grid; gap: var(--space-6); align-content: center; }
 .trust__rating {
   margin: 0;
