@@ -4,8 +4,8 @@ import { useEffect } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
 import { Link } from '@/i18n/navigation';
-import { formatNumber } from '@/lib/format';
-import { homeNow, type HomesData, type Unit } from '@/lib/homes-list';
+import { formatBaths, formatNumber } from '@/lib/format';
+import { homeNow, moreStays, type HomesData, type Unit } from '@/lib/homes-list';
 import type { StaysWords } from '@/lib/pricing';
 import { site } from '@/lib/site';
 import { useHomes } from '@/lib/use-homes';
@@ -24,7 +24,7 @@ type Props = {
   unit: Unit;
   /** The list that home is from, when it isn't the build's: the names of its area, compound and the rest. */
   from?: HomesData;
-  /** The build's copy of every home, for "More stays" and for when the live list can't be read. */
+  /** The build's copy of the homes "More stays" may show, for until the live list is in and for when it can't be read. */
   built: HomesData;
   reviews: ListingReviewData;
 };
@@ -76,7 +76,7 @@ function Home({ unit, data, reviews }: { unit: Unit; data: HomesData; reviews: L
     t('guests', { count: unit.guests, countText: n(unit.guests) }),
     t('bedrooms', { count: unit.bedrooms, countText: n(unit.bedrooms) }),
     t('beds', { count: unit.beds, countText: n(unit.beds) }),
-    t('baths', { count: unit.baths, countText: n(unit.baths) }),
+    t('baths', { count: unit.baths, countText: formatBaths(locale, unit.baths) }),
     ...(unit.sizeM2 ? [t('size', { countText: n(unit.sizeM2) })] : []),
     ...(unit.minNights && unit.minNights > 1 ? [t('minNights', { count: unit.minNights, countText: n(unit.minNights) })] : []),
   ];
@@ -223,13 +223,14 @@ function Gone({ unit, from }: { unit: Unit; from: HomesData }) {
   );
 }
 
-/** More stays: the same destination first, then the rest. The page shows three that sleep the party. */
+/**
+ * More stays: the same destination first, then the rest. The page shows three that sleep the party. A home the page wasn't
+ * built with opens by loading its address (fresh), which works whether the site has a page for it yet or not.
+ */
 function Others({ unit, data, built }: { unit: Unit; data: HomesData; built: HomesData }) {
   const t = useTranslations('listing');
   const known = knownSlugs(built);
-  const others = data.units
-    .filter((u) => u.code !== unit.code)
-    .sort((a, b) => Number(b.destination === unit.destination) - Number(a.destination === unit.destination));
+  const others = moreStays(data.units, unit);
   if (!others.length) return null;
   return (
     <MoreStays

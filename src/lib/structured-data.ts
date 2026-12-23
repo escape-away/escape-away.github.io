@@ -2,7 +2,8 @@ import type { Locale } from '@/i18n/routing';
 import { routing } from '@/i18n/routing';
 import { destinations, type Destination } from './destinations';
 import { formatUsd } from './format';
-import { photoFile, type HomePhoto } from './homes-list';
+import { photoFile, sharePicture, type HomePhoto } from './homes-list';
+import { imageSlot } from './images';
 import { priceUsd } from './pricing';
 import { ratingOf, type Review } from './reviews';
 import { localePath } from './seo';
@@ -162,9 +163,12 @@ export function destinationStructuredData({
     about: { '@id': `${url}#place` },
     publisher: organizationRef,
     dateModified: destination.guide.updated,
-    primaryImageOfPage: `${site.url}/img/${destination.photo}/1440.webp`,
     breadcrumb: { '@id': `${url}#breadcrumb` },
   };
+  // The area's own photo, else its first home's, as the page shows it.
+  const cover = stays[0]?.photos[0];
+  if (imageSlot(destination.photo)) page.primaryImageOfPage = `${site.url}/img/${destination.photo}/1440.webp`;
+  else if (cover) page.primaryImageOfPage = sharePicture(site.photosUrl, cover);
   if (stays.length) page.mainEntity = { '@id': `${url}#stays` };
 
   const place = {

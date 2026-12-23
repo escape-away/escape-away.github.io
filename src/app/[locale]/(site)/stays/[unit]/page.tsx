@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
-import { metaLines, pageTitles } from '@/lib/homes-list';
+import { metaLines, moreStays, pageTitles } from '@/lib/homes-list';
 import { listingReviews } from '@/lib/listing-reviews';
 import { reviewsOf } from '@/lib/reviews';
 import { homeImage, pageMetadata } from '@/lib/seo';
@@ -54,7 +54,7 @@ export default async function UnitPage({ params }: Props) {
 
   return (
     <>
-      <Listing unit={unit} built={homesForLists} reviews={listingReviews(unit.code)} />
+      <Listing unit={unit} built={{ ...homesForLists, units: moreStays(homesForLists.units, unit) }} reviews={listingReviews(unit.code)} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(data) }} />
     </>
   );

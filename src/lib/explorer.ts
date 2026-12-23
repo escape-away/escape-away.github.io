@@ -3,7 +3,6 @@ import type { HomePhoto } from './homes-list';
 import { matchesAll } from './normalize';
 import type { PriceText } from './pricing';
 import type { SearchState } from './search-state';
-import type { UnitType } from './unit-types';
 
 /** A home's photo with its words in the page's language. */
 export type ExplorerPhoto = { photo: HomePhoto; alt: string };
@@ -47,7 +46,7 @@ export type ExplorerItem = {
 export type Option<T extends string = string> = { value: T; label: string };
 
 export type FilterOptions = {
-  types: Option<UnitType>[];
+  types: Option[];
   bedrooms: number[];
   amenities: Option<AmenityKey>[];
   /** Price steps for the range, or empty while fewer than two stays have a starting price. */
@@ -95,7 +94,7 @@ export function matches(item: ExplorerItem, s: SearchState, kind: WhereKind, que
   if (s.collection && !item.collections.includes(s.collection)) return false;
   const party = s.adults + s.children;
   if (party && item.guests < party) return false;
-  if (s.types.length && !(s.types as string[]).includes(item.type)) return false;
+  if (s.types.length && !s.types.includes(item.type)) return false;
   if (s.bedrooms && item.bedrooms < s.bedrooms) return false;
   if (s.amenities.length && !s.amenities.every((a) => item.amenities.includes(a))) return false;
   if (s.priceMin && (item.priceUsd == null || item.priceUsd < s.priceMin)) return false;

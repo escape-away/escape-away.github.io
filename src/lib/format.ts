@@ -10,6 +10,11 @@ export function formatNumber(locale: Locale, value: number) {
   return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 0 }).format(value);
 }
 
+/** Bathrooms come in halves: a home can have 1.5. */
+export function formatBaths(locale: Locale, value: number) {
+  return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 1 }).format(value);
+}
+
 export function formatEgp(locale: Locale, amount: number) {
   const n = formatNumber(locale, amount);
   return locale === 'ar' ? `${n} ج.م` : `EGP ${n}`;

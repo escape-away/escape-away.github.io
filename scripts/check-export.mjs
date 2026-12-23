@@ -12,7 +12,7 @@
  * booking system's list (data/homes.json); staff's words are made to fit before they get here (homes-list.ts).
  * Exits 1 on any problem.
  */
-import { access, readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { destinationSlugs } from '../src/lib/destination-slugs.ts';
@@ -43,6 +43,9 @@ const paths = [
 ];
 
 const problems = [];
+/** What staff's words can cause on a home's page: worth a look, never a reason to stop the build. */
+const warnings = [];
+const isStay = (rel) => /^(?:en|ar)\/stays\//.test(rel);
 const titles = new Map();
 const descriptions = new Map();
 /** Each page's address → its language links, to compare with the sitemap. */
@@ -149,7 +152,7 @@ for (const locale of ['en', 'ar']) {
     if (!title) problems.push(`${rel}: no <title>`);
     if (title.length > 70) problems.push(`${rel}: the title is ${title.length} characters ("${title}"); results show about 60`);
     const key = `${locale}:${title}`;
-    if (titles.has(key)) problems.push(`${rel}: same title as ${titles.get(key)} ("${title}")`);
+    if (titles.has(key)) (isStay(rel) || isStay(titles.get(key)) ? warnings : problems).push(`${rel}: same title as ${titles.get(key)} ("${title}")`);
     titles.set(key, rel);
 
     const description = decode(html.match(/<meta name="description" content="([^"]*)"/i)?.[1] ?? '');
@@ -158,7 +161,7 @@ for (const locale of ['en', 'ar']) {
       problems.push(`${rel}: the description is ${description.length} characters; keep it between 50 and 170`);
     }
     const dKey = `${locale}:${description}`;
-    if (description && descriptions.has(dKey)) problems.push(`${rel}: same description as ${descriptions.get(dKey)}`);
+    if (description && descriptions.has(dKey)) (isStay(rel) || isStay(descriptions.get(dKey)) ? warnings : problems).push(`${rel}: same description as ${descriptions.get(dKey)}`);
     descriptions.set(dKey, rel);
 
     const h1s = html.match(/<h1[\s>]/g)?.length ?? 0;
@@ -193,6 +196,10 @@ for (const locale of ['en', 'ar']) {
     if (path.startsWith('destinations/')) {
       need('CollectionPage', 'TouristDestination', 'BreadcrumbList');
       if (has('CollectionPage') && !has('CollectionPage').dateModified) problems.push(`${rel}: the guide's date is missing from its structured data`);
+      const picture = has('CollectionPage')?.primaryImageOfPage;
+      if (picture && /\/img\//.test(picture) && !(await exists(join(out, new URL(picture).pathname)))) {
+        problems.push(`${rel}: the structured data's picture ${picture} is not in the export`);
+      }
       const guide = destinationData.find((d) => `destinations/${d.slug}` === path)?.guide;
       for (const part of guide ? [guide.answer[locale], ...guide.know[locale], ...guide.faq.map((f) => f.a[locale])] : []) {
         if (!text.includes(part)) problems.push(`${rel}: part of the guide is missing from the page ("${part.slice(0, 48)}…")`);
@@ -327,10 +334,20 @@ for (const rel of htmlFiles) {
   }
 }
 
+// GitHub Pages takes a site of at most 1 GB. Every home adds its pages, so say so well before the limit.
+let bytes = 0;
+for (const entry of await readdir(out, { recursive: true, withFileTypes: true })) {
+  if (entry.isFile()) bytes += (await stat(join(entry.parentPath, entry.name))).size;
+}
+const megabytes = Math.round(bytes / 1e6);
+if (megabytes > 600) console.warn(`::warning::The site is ${megabytes} MB. GitHub Pages takes 1,000 MB at most.`);
+
+for (const line of warnings) console.warn(`::warning::${line}`);
+
 if (problems.length) {
   console.error(`check-export: ${problems.length} problem(s) in ${pages} pages\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
 console.log(
-  `check-export: ${pages} pages in en and ar, lang/dir, canonicals, hreflang pairs and x-default, og:locale, the sitemap's ${listed.size} entries, titles and descriptions, one h1 each, ${graphs} structured data blocks, name/address/phone on every page, share images, robots, and ${photoFiles} photo files (AVIF first, WebP fallback) all OK; the most alike destination guides share ${Math.round(mostAlike * 100)}% of their wording`,
+  `check-export: ${pages} pages in en and ar (${megabytes} MB), lang/dir, canonicals, hreflang pairs and x-default, og:locale, the sitemap's ${listed.size} entries, titles and descriptions, one h1 each, ${graphs} structured data blocks, name/address/phone on every page, share images, robots, and ${photoFiles} photo files (AVIF first, WebP fallback) all OK; the most alike destination guides share ${Math.round(mostAlike * 100)}% of their wording`,
 );

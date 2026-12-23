@@ -13,6 +13,9 @@ export const unitTypeLabels = {
 
 export type UnitType = keyof typeof unitTypeLabels;
 
-export const unitTypes = Object.keys(unitTypeLabels) as UnitType[];
-
-export const isUnitType = (key: string): key is UnitType => key in unitTypeLabels;
+/** The kinds the homes are, once each: the ones above in their order, then any staff have added since. */
+export function typesInOrder(types: string[]): string[] {
+  const known = Object.keys(unitTypeLabels);
+  const place = (type: string) => (known.includes(type) ? known.indexOf(type) : known.length);
+  return [...new Set(types)].sort((a, b) => place(a) - place(b) || a.localeCompare(b));
+}

@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
-import { formatNumber } from '@/lib/format';
+import { formatBaths, formatNumber } from '@/lib/format';
 import type { HomesData, Unit } from '@/lib/homes-list';
 import { priceText, type StaysWords } from '@/lib/pricing';
 import { CarryLink } from './carry-link';
@@ -17,7 +17,7 @@ export function unitFacts(unit: Unit, data: HomesData, locale: Locale, t: StaysW
       baths: unit.baths,
       guestsText: formatNumber(locale, unit.guests),
       bedroomsText: formatNumber(locale, unit.bedrooms),
-      bathsText: formatNumber(locale, unit.baths),
+      bathsText: formatBaths(locale, unit.baths),
     }),
     price: priceText(unit.price, data.rate, locale, t),
   };

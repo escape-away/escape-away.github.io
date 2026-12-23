@@ -2,7 +2,6 @@
 
 import { useSyncExternalStore } from 'react';
 import { amenities, isAmenity, type AmenityKey } from './amenities';
-import { isUnitType, unitTypes, type UnitType } from './unit-types';
 
 /**
  * The stays search lives in the address (?where=north-coast&in=2027-06-11&out=2027-06-14&adults=6),
@@ -18,7 +17,7 @@ export type SearchState = {
   infants: number;
   collection: string;
   /** Explorer filters: kinds of home, the fewest bedrooms, amenities every stay must have, a nightly price range. */
-  types: UnitType[];
+  types: string[];
   bedrooms: number;
   amenities: AmenityKey[];
   priceMin: number;
@@ -26,7 +25,7 @@ export type SearchState = {
 };
 
 export const noFilters = {
-  types: [] as UnitType[],
+  types: [] as string[],
   bedrooms: 0,
   amenities: [] as AmenityKey[],
   priceMin: 0,
@@ -62,6 +61,11 @@ function list<T extends string>(v: string | null, known: readonly T[], ok: (x: s
   return known.filter((x) => picked.has(x));
 }
 
+/** Kinds of home from the address. Staff add kinds in the booking system, so any key of the right shape will do. */
+function typeList(v: string | null): string[] {
+  return [...new Set((v ?? '').split(',').map((x) => x.trim()))].filter((x) => /^[a-z][a-z0-9-]{1,30}$/.test(x)).slice(0, 20);
+}
+
 export function parseSearch(query: string): SearchState {
   const p = new URLSearchParams(query);
   const checkin = p.get('in') ?? '';
@@ -76,7 +80,7 @@ export function parseSearch(query: string): SearchState {
     children: count(p.get('children'), 16),
     infants: count(p.get('infants'), 6),
     collection: (p.get('collection') ?? '').slice(0, 20),
-    types: list(p.get('type'), unitTypes, isUnitType),
+    types: typeList(p.get('type')),
     bedrooms: count(p.get('bedrooms'), 10),
     amenities: list(p.get('amenities'), amenityOrder, isAmenity),
     priceMin,

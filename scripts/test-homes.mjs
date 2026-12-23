@@ -17,6 +17,7 @@ import {
   homeAt,
   homeNow,
   metaLines,
+  moreStays,
   newerOf,
   nightPrice,
   pageTitles,
@@ -29,6 +30,7 @@ import {
   slimCopy,
   stayAddress,
 } from '../src/lib/homes-list.ts';
+import { typesInOrder } from '../src/lib/unit-types.ts';
 import { PIN_ROOM, fanOffsets, offsetPlace } from '../src/lib/map-fan.ts';
 
 let passed = 0;
@@ -151,6 +153,23 @@ await check('a home\'s own page', () => {
   assert.equal(homeNow(built, parse(list([home(2)])), built.code), 'gone');
   assert.equal(homeAt(live, 'made-up-1').code, 'XX-TST-001');
   assert.equal(homeAt(live, 'made-up-9'), null);
+});
+
+await check('"More stays" carries only what it may show, and every party still finds the same three', () => {
+  const areas = [{ key: 'cairo', name: both('Cairo') }, { key: 'el-gouna', name: both('El Gouna') }];
+  const homes = Array.from({ length: 120 }, (_, i) => home(i, { code: `T-${i}`, slug: `t-${i}`, guests: 1 + ((i * 7) % 11), area: i % 3 ? 'cairo' : 'el-gouna' }));
+  const { units } = parse(list(homes, { lists: { ...list().lists, areas } }));
+  const own = units[4];
+  const kept = moreStays(units, own);
+  assert.ok(kept.length <= 33 && !kept.includes(own), `${kept.length} kept`);
+  const all = units.filter((u) => u !== own).sort((a, b) => Number(b.destination === own.destination) - Number(a.destination === own.destination));
+  const three = (from, party) => from.filter((u) => u.guests >= party).slice(0, 3).map((u) => u.code);
+  for (let party = 0; party <= 13; party += 1) assert.deepEqual(three(kept, party), three(all, party), `a party of ${party}`);
+  assert.deepEqual(moreStays([own], own), []);
+});
+
+await check('the kinds of home the filter offers: the known ones in their order, then what staff added', () => {
+  assert.deepEqual(typesInOrder(['villa', 'treehouse', 'studio', 'cabin', 'villa']), ['studio', 'villa', 'cabin', 'treehouse']);
 });
 
 await check('which addresses may be a home\'s', () => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, type ReactNode } from 'react';
+import { MORE_STAYS } from '@/lib/homes-list';
 import { useSearch } from '@/lib/search-state';
 
 type Card = { slug: string; guests: number; card: ReactNode };
@@ -10,10 +11,10 @@ type Card = { slug: string; guests: number; card: ReactNode };
  * isn't offered. Without a party (and in the page as built) it shows the first ones in order; when
  * no other home sleeps the group, the section steps aside.
  */
-export function MoreStays({ title, cards, count = 3 }: { title: ReactNode; cards: Card[]; count?: number }) {
+export function MoreStays({ title, cards }: { title: ReactNode; cards: Card[] }) {
   const { adults, children } = useSearch();
   const party = adults + children;
-  const shown = cards.filter((c) => c.guests >= party).slice(0, count);
+  const shown = cards.filter((c) => c.guests >= party).slice(0, MORE_STAYS);
   if (!shown.length) return null;
 
   return (

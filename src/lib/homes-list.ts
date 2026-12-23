@@ -217,6 +217,24 @@ export function slimCopy(data: HomesData): HomesData {
   return { ...data, units: data.units.map((u) => ({ ...u, description: { en: '', ar: '' }, photos: u.photos.slice(0, 1) })) };
 }
 
+/** How many homes "More stays" shows. */
+export const MORE_STAYS = 3;
+
+/**
+ * The homes "More stays" may show on a home's page: its own area's first, then the rest, and of those the first three that
+ * sleep a party, for a party of any size. The other homes can never be shown there, so its page doesn't carry them: with
+ * every home on every home's page, the site would grow with the square of their number.
+ */
+export function moreStays(units: Unit[], home: Pick<Unit, 'code' | 'destination'>): Unit[] {
+  const others = units.filter((u) => u.code !== home.code);
+  const inOrder = [...others.filter((u) => u.destination === home.destination), ...others.filter((u) => u.destination !== home.destination)];
+  const keep = new Set<Unit>();
+  for (const party of new Set(inOrder.map((u) => u.guests))) {
+    for (const u of inOrder.filter((x) => x.guests >= party).slice(0, MORE_STAYS)) keep.add(u);
+  }
+  return inOrder.filter((u) => keep.has(u));
+}
+
 /** What a home's own page can say of it: the home, "gone" when a readable list doesn't have it, or what was built. */
 export function homeNow(built: Unit | null, live: HomesData | null, code: string): Unit | 'gone' | null {
   if (!live) return built;

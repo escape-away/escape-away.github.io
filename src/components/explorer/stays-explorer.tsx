@@ -15,7 +15,7 @@ import type { StaysWords } from '@/lib/pricing';
 import { useSaved } from '@/lib/saved';
 import { clearFilters, clearSearch, filterCount, scrollToElement, searchQuery, setSearch, useSearch, type SearchState } from '@/lib/search-state';
 import { whatsappLink } from '@/lib/site';
-import { unitTypes } from '@/lib/unit-types';
+import { typesInOrder } from '@/lib/unit-types';
 import { calendarFor, useAvailability } from '@/lib/use-availability';
 import { useHomes } from '@/lib/use-homes';
 import { UnitCard } from '../unit-card';
@@ -110,7 +110,7 @@ export function StaysExplorer({ built, areas: allAreas }: Props) {
   // (a private pool, a sea view) is no filter at all: it appears once two stays or more have it.
   const options = useMemo<FilterOptions>(
     () => ({
-      types: unitTypes.filter((type) => units.some((u) => u.type === type)).map((value) => ({ value, label: labels.types[value][locale] })),
+      types: typesInOrder(units.map((u) => u.type)).map((value) => ({ value, label: labels.types[value][locale] })),
       bedrooms: [1, 2, 3, 4].filter((n) => units.some((u) => u.bedrooms >= n)),
       amenities: filterAmenities
         .filter((a) => units.filter((u) => u.amenities.includes(a)).length >= 2)

@@ -293,7 +293,7 @@
     max-inline-size: var(--measure);
   }
   .listing__sample strong { font-weight: var(--weight-ui); }
-  .listing__about { font-size: var(--text-lead); line-height: var(--leading-lead); max-inline-size: var(--measure); }
+  .listing__about { font-size: var(--text-lead); line-height: var(--leading-lead); max-inline-size: var(--measure); white-space: pre-line; }
   .listing__section {
     display: grid;
     gap: var(--space-5);

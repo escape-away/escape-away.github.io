@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { NewHome } from '@/components/listing/new-home';
 import { footerAreas } from '@/lib/footer-areas';
 import { listingReviews } from '@/lib/listing-reviews';
-import { homesForLists } from '@/lib/units';
+import { homes } from '@/lib/units';
 import { fontVariables } from './fonts';
 import './globals.css';
 
@@ -30,14 +30,15 @@ else if(/^\\/(en|ar)\\/stays\\/[a-z0-9-]+\\/?$/.test(p)){document.documentElemen
 
 /**
  * The static export writes this as 404.html, which GitHub Pages serves for any unknown address, a home published since the
- * last build among them: NewHome draws that home here.
+ * last build among them: NewHome draws that home here. Every page of the site carries this one inside it, so it is given
+ * no list of homes.
  */
 export default function GlobalNotFound() {
   return (
     <html lang="en" className={fontVariables} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: oldSiteRedirect }} />
-        <NewHome built={homesForLists} reviews={listingReviews(null)} footer={{ en: footerAreas('en'), ar: footerAreas('ar') }}>
+        <NewHome asOf={homes.generatedAt} rate={homes.rate} reviews={listingReviews(null)} footer={{ en: footerAreas('en'), ar: footerAreas('ar') }}>
         <main className="not-found wrap section-y grid gap-16">
           <section className="grid gap-6">
             <h1 className="t-title title-rule">This page isn&apos;t here</h1>
