@@ -58,6 +58,22 @@ jobs:
       - name: Fetch today's exchange rate
         run: npm run rate
 
+      # The homes the site shows (scripts/fetch-homes.mjs): the booking system's list, else the last list a build
+      # read, kept in this cache under a key of its own per run, else data/homes.json. Not committed.
+      - name: Keep the last good homes list
+        uses: actions/cache@v6
+        with:
+          path: .cache/homes
+          key: homes-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: homes-
+
+      # Before the site is built from them.
+      - name: Check the homes list's rules
+        run: npm run test:homes
+
+      - name: Fetch the homes list
+        run: npm run homes
+
       - name: Build the static export
         run: npm run build
         env:

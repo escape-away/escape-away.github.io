@@ -1,10 +1,10 @@
 import raw from '@data/destinations.json';
 import type { Locale } from '@/i18n/routing';
+import { destinationSlugs, type DestinationSlug } from './destination-slugs';
 
 export type Localized = Record<Locale, string>;
 
-export const destinationSlugs = ['cairo', 'sheikh-zayed', 'north-coast', 'el-alamein', 'gouna', 'taba'] as const;
-export type DestinationSlug = (typeof destinationSlugs)[number];
+export { destinationSlugs, type DestinationSlug };
 
 export const glanceKeys = ['bestFor', 'season', 'access', 'homes', 'length'] as const;
 export type GlanceKey = (typeof glanceKeys)[number];

@@ -67,6 +67,13 @@ export const site = {
    */
   availabilityUrl: process.env.NEXT_PUBLIC_AVAILABILITY_URL || 'https://feed.escape-away.com/availability.json',
   /**
+   * The booking system's homes list: the published homes' public details, rewritten within a minute of any change
+   * (src/lib/homes-list.ts). If it can't be read, the site keeps the copy it was built with.
+   */
+  homesUrl: process.env.NEXT_PUBLIC_HOMES_URL || 'https://feed.escape-away.com/homes.json',
+  /** Where the homes' photos are served from: <name>/<width>.webp, or .jpg. */
+  photosUrl: (process.env.NEXT_PUBLIC_PHOTOS_URL || 'https://feed.escape-away.com/photos').replace(/\/+$/, ''),
+  /**
    * The reply-time promise under "Send request", for Escape Away to decide (the brief's example:
    * "We reply within 30 minutes, 9 am to midnight"). Hidden while empty.
    */

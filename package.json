@@ -9,6 +9,7 @@
   "scripts": {
     "images": "node scripts/images.mjs",
     "rate": "node scripts/update-rate.mjs",
+    "homes": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/fetch-homes.mjs",
     "predev": "node scripts/images.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/images.mjs",
@@ -22,6 +23,7 @@
     "test:forms": "node scripts/test-forms-script.mjs",
     "test:arabic": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-arabic.mjs",
     "test:availability": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-availability.mjs",
+    "test:homes": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-homes.mjs",
     "forms:sink": "node scripts/form-sink.mjs",
     "typecheck": "tsc --noEmit"
   },

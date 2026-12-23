@@ -1,0 +1,286 @@
+// The homes list's checks: reading homes.json and its limits, a home that can't be read, the copy a page falls back to,
+// what a home's own page may say, prices in both currencies, the words search results get, photos' addresses, and the
+// build's fetch against a feed that fails in each way. Every home here is made up.
+// Run: npm run test:homes   (Node 22.18+ reads the TypeScript rules directly)
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { destinationSlugs } from '../src/lib/destination-slugs.ts';
+import {
+  MAX_LIST_BYTES,
+  MAX_LIST_HOMES,
+  cutText,
+  homeAt,
+  homeNow,
+  metaLines,
+  newerOf,
+  nightPrice,
+  pageTitles,
+  parseHomes,
+  photoFile,
+  photoSrcSet,
+  rateOf,
+  readHomes,
+  sharePicture,
+  slimCopy,
+  stayAddress,
+} from '../src/lib/homes-list.ts';
+
+let passed = 0;
+const problems = [];
+const check = async (name, fn) => {
+  try {
+    await fn();
+    passed += 1;
+  } catch (err) {
+    problems.push(`${name}: ${err.message}`);
+  }
+};
+
+const both = (en) => ({ en, ar: `ع ${en}` });
+const photo = (n, more = {}) => ({ name: `testphotoabcdefghijklmnop${'abcdefghijklmnopqrstuvwxyz'[n]}`, format: 'webp', widths: [480, 960, 1440], width: 1440, height: 960, alt: both(`Photo ${n}`), ...more });
+const home = (n, more = {}) => ({
+  code: `XX-TST-00${n}`, slug: `made-up-${n}`, name: both(`Made-up home ${n}`),
+  description: both(`A made-up home, number ${n}, with a balcony over a made-up garden and a made-up street.`),
+  type: 'apartment', area: 'cairo', compound: 'New Cairo', bedrooms: 2, bathrooms: 1.5, beds: 3, guests: 4, sizeM2: null, minNights: null,
+  amenities: ['wifi'], collections: ['city'], price: { currency: 'USD', night: 100 }, point: { lat: 28.1, lng: 30.2 },
+  photos: [photo(1), photo(2)], featured: n, changedAt: '2026-12-24T10:00:00Z', ...more,
+});
+const list = (homes = [home(1), home(2)], more = {}) => ({
+  generatedAt: '2026-12-24T10:00:00Z', rate: { day: '2026-12-24', egpPerUsd: 54.19 },
+  lists: {
+    areas: [{ key: 'cairo', name: both('Cairo') }],
+    types: [{ key: 'apartment', name: both('Apartment') }, { key: 'treehouse', name: both('Tree house') }],
+    amenities: [{ key: 'wifi', name: both('Wi-Fi') }, { key: 'sauna', name: both('Sauna') }],
+    collections: [], compounds: [{ key: 'New Cairo', area: 'cairo', name: both('New Cairo') }],
+  },
+  homes, ...more,
+});
+const parse = (raw) => parseHomes(raw, destinationSlugs);
+const bytes = (v) => new TextEncoder().encode(typeof v === 'string' ? v : JSON.stringify(v));
+
+await check('a good list', () => {
+  const data = parse(list());
+  assert.equal(data.units.length, 2);
+  assert.deepEqual(data.unreadable, []);
+  assert.equal(data.units[0].baths, 1.5);
+  assert.equal(data.units[0].destination, 'cairo');
+  assert.deepEqual(data.rate, { day: '2026-12-24', egpPerUsd: 54.19 });
+  assert.equal(data.labels.compounds['New Cairo'].ar, 'ع New Cairo');
+});
+
+await check('a type and an amenity the site never heard of show by the list\'s own names', () => {
+  const data = parse(list([home(1, { type: 'treehouse', amenities: ['wifi', 'sauna'] })]));
+  assert.equal(data.labels.types[data.units[0].type].en, 'Tree house');
+  assert.deepEqual(data.units[0].amenities, ['wifi', 'sauna']);
+  // One without a name anywhere has nothing to show; the home stays.
+  assert.deepEqual(parse(list([home(1, { amenities: ['wifi', 'ghost'] })])).units[0].amenities, ['wifi']);
+});
+
+await check('a home that can\'t be read is left out alone, and named', () => {
+  const bad = [
+    { slug: 'Bad Slug' }, { slug: null }, { name: { en: 'x' } }, { description: null }, { area: 'atlantis' }, { area: null }, { type: 'castle' }, { compound: 'Nowhere' },
+    { bedrooms: -1 }, { bedrooms: '2' }, { beds: null }, { guests: 1.5 }, { bathrooms: null }, { price: null }, { price: { currency: 'EUR', night: 5 } },
+    { price: { currency: 'USD', night: 0 } }, { photos: null }, { amenities: 'wifi' }, { collections: [1] },
+  ];
+  for (const more of bad) {
+    const data = parse(list([home(1, more), home(2)]));
+    assert.deepEqual(data.units.map((u) => u.code), ['XX-TST-002'], JSON.stringify(more));
+    assert.deepEqual(data.unreadable, ['XX-TST-001'], JSON.stringify(more));
+  }
+  // Two homes at one address: the first keeps it.
+  assert.deepEqual(parse(list([home(1), home(2, { slug: 'made-up-1' })])).unreadable, ['XX-TST-002']);
+  assert.deepEqual(parse(list([home(1), null, 5, home(2)])).units.length, 2);
+});
+
+await check('smaller parts that can\'t be read go alone', () => {
+  assert.equal(parse(list([home(1, { point: { lat: 31, lng: 200 } })])).units[0].point, null);
+  assert.equal(parse(list([home(1, { point: null })])).units[0].point, null);
+  assert.equal(parse(list([home(1, { photos: [photo(1), { name: '../x' }, photo(2, { format: 'gif' }), photo(3, { format: 'jpeg' })] })])).units[0].photos.length, 2);
+  assert.equal(parse(list([home(1)], { rate: { day: '2026-12-24', egpPerUsd: 9000 } })).rate, null);
+  assert.equal(parse(list([home(1)], { rate: null })).rate, null);
+});
+
+await check('no list at all', () => {
+  for (const raw of [null, [], {}, 'x', list([]), list([home(1, { slug: '' })]), { ...list(), generatedAt: 'today' }, { ...list(), homes: {} }, { ...list(), lists: null }]) {
+    assert.equal(parse(raw), null, JSON.stringify(raw)?.slice(0, 60));
+  }
+  assert.equal(parse(list(Array.from({ length: MAX_LIST_HOMES + 1 }, (_, i) => home(1, { slug: `h-${i}`, code: `XX-TST-${i}` })))), null);
+  assert.equal(parse(list(Array.from({ length: MAX_LIST_HOMES }, (_, i) => home(1, { slug: `h-${i}`, code: `XX-TST-${i}` })))).units.length, MAX_LIST_HOMES);
+  for (const body of [null, bytes('<!doctype html>'), bytes(JSON.stringify(list()).slice(0, -40)), new Uint8Array([0xff, 0xfe])]) assert.equal(readHomes(body, destinationSlugs), null);
+  assert.equal(readHomes(bytes(list()), destinationSlugs).units.length, 2);
+  assert.equal(MAX_LIST_BYTES, 1572864);
+});
+
+await check('the committed copy is today\'s 21 homes', () => {
+  const data = readHomes(new Uint8Array(readFileSync(new URL('../data/homes.json', import.meta.url))), destinationSlugs);
+  assert.ok(data.units.length >= 21);
+  assert.deepEqual(data.unreadable, []);
+  assert.ok(data.units.every((u) => u.photos.length >= 5 && u.point));
+});
+
+await check('the live list wins unless it is older than the page\'s copy', () => {
+  const built = parse(list());
+  const live = parse(list([home(3)], { generatedAt: '2026-12-24T10:00:01Z' }));
+  assert.equal(newerOf(built, live), live);
+  assert.equal(newerOf(built, null), built);
+  assert.equal(newerOf(live, built), live);
+  assert.equal(newerOf(built, parse(list([home(3)]))).units[0].code, 'XX-TST-003');
+});
+
+await check('a list\'s copy carries no home\'s story and one photo each', () => {
+  const slim = slimCopy(parse(list()));
+  assert.deepEqual(slim.units[0].description, { en: '', ar: '' });
+  assert.equal(slim.units[0].photos.length, 1);
+  assert.equal(slim.units.length, 2);
+});
+
+await check('a home\'s own page', () => {
+  const built = parse(list()).units[0];
+  const live = parse(list([home(1, { price: { currency: 'USD', night: 130 } })]));
+  assert.equal(homeNow(built, live, built.code).price.night, 130);
+  // The list couldn't be read: the page stays as built, and never says the home is gone.
+  assert.equal(homeNow(built, null, built.code), built);
+  // Published, but unreadable here: as built. Not in a readable list: gone.
+  assert.equal(homeNow(built, parse(list([home(1, { type: 'castle' }), home(2)])), built.code), built);
+  assert.equal(homeNow(built, parse(list([home(2)])), built.code), 'gone');
+  assert.equal(homeAt(live, 'made-up-1').code, 'XX-TST-001');
+  assert.equal(homeAt(live, 'made-up-9'), null);
+});
+
+await check('which addresses may be a home\'s', () => {
+  assert.deepEqual(stayAddress('/en/stays/made-up-1/'), { locale: 'en', slug: 'made-up-1' });
+  assert.deepEqual(stayAddress('/ar/stays/made-up-1'), { locale: 'ar', slug: 'made-up-1' });
+  for (const p of ['/', '/en/', '/en/stays/', '/stays/x/', '/fr/stays/x/', '/en/stays/x/y/', '/en/stays/X/', '/en/stays/%2e%2e/', '/en/destinations/cairo/', '/en/stays/a.html']) {
+    assert.equal(stayAddress(p), null, p);
+  }
+});
+
+await check('prices: dollars rounded down, pounds to the nearest 10', () => {
+  assert.deepEqual(nightPrice({ currency: 'USD', night: 118 }, 54.19), { usd: 118, egp: 6390 });
+  assert.deepEqual(nightPrice({ currency: 'EGP', night: 5000 }, 54.19), { usd: 92, egp: 5000 }); // 92.27
+  assert.deepEqual(nightPrice({ currency: 'EGP', night: 4996 }, 54.19), { usd: 92, egp: 5000 });
+  assert.deepEqual(nightPrice({ currency: 'EGP', night: 40 }, 54.19), { usd: null, egp: 40 });
+  assert.deepEqual(rateOf({ day: '2026-12-24', egpPerUsd: 55 }, { day: '2026-12-24', egpPerUsd: 54 }).egpPerUsd, 55);
+  assert.deepEqual(rateOf({ day: '2026-11-24', egpPerUsd: 55 }, { day: '2026-12-24', egpPerUsd: 54 }).egpPerUsd, 54);
+  assert.deepEqual(rateOf(null, { day: '2026-12-24', egpPerUsd: 54 }).egpPerUsd, 54);
+});
+
+await check('words for search results fit, whatever staff wrote', () => {
+  const units = parse(list([
+    home(1, { description: both('Long words about a home. '.repeat(160)) }),
+    home(2, { description: both('Short.') }),
+    home(3, { description: both('Word'.repeat(300)) }),
+    home(4), home(5, { description: home(4).description, name: home(4).name }), home(6, { description: home(4).description, name: home(4).name }),
+    home(7, { name: both('A very long name for a home that goes on and on past what a search result shows') }),
+    home(8, { description: both('Two\n\nparagraphs of a made-up description, with a break between them.') }),
+  ])).units;
+  for (const locale of ['en', 'ar']) {
+    const lines = metaLines(units, locale, 'Book it directly with Escape Away, with support around the clock.');
+    const titles = pageTitles(units, locale);
+    for (const [code, line] of lines) assert.ok(line.length >= 50 && line.length <= 170 && !/\n/.test(line), `${code} ${locale}: ${line.length}`);
+    for (const [code, title] of titles) assert.ok(title.length > 0 && title.length <= 56, `${code} ${locale}: ${title}`);
+    assert.equal(new Set(lines.values()).size, units.length);
+    assert.equal(new Set(titles.values()).size, units.length);
+  }
+  assert.equal(metaLines([units[3]], 'en', '').get('XX-TST-004'), home(4).description.en); // one that fits is left alone
+  assert.equal(cutText('one two three four five', 15), 'one two three…');
+});
+
+await check('photos\' addresses', () => {
+  const webp = parse(list()).units[0].photos[0];
+  assert.equal(photoFile('https://f.test/photos', webp, 960), `https://f.test/photos/${webp.name}/960.webp`);
+  assert.equal(photoSrcSet('/p', { ...webp, widths: [480, 960] }), `/p/${webp.name}/480.webp 480w, /p/${webp.name}/960.webp 960w`);
+  assert.equal(photoFile('/p', { ...webp, format: 'jpeg' }, 480), `/p/${webp.name}/480.jpg`);
+  assert.equal(sharePicture('/p', { ...webp, format: 'jpeg' }), `/p/${webp.name}/og.jpg`);
+});
+
+// The build's fetch, against a server on this computer.
+const root = mkdtempSync(join(tmpdir(), 'homes-'));
+let answer = () => {};
+const server = createServer((req, res) => answer(req, res));
+await new Promise((done) => server.listen(0, '127.0.0.1', done));
+const url = `http://127.0.0.1:${server.address().port}/homes.json`;
+const script = join(dirname(fileURLToPath(import.meta.url)), 'fetch-homes.mjs');
+const FILE = join(root, 'data/homes.json');
+const CACHE = join(root, '.cache/homes/homes.json');
+const put = (path, value) => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value));
+};
+const run = (env = {}) =>
+  new Promise((done) => {
+    const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', script], {
+      env: { ...process.env, GITHUB_ACTIONS: '1', HOMES_ROOT: root, HOMES_TIMEOUT_MS: '1500', NEXT_PUBLIC_HOMES_URL: url, NODE_USE_ENV_PROXY: '', ...env },
+    });
+    let out = '';
+    p.stdout.on('data', (d) => (out += d));
+    p.stderr.on('data', (d) => (out += d));
+    p.on('close', (code) => done({ code, out }));
+  });
+const fileHomes = () => JSON.parse(readFileSync(FILE, 'utf8')).homes.map((h) => h.code).join();
+const committed = list([home(1)], { generatedAt: '2026-11-24T00:00:00Z' });
+
+await check('the build takes the feed\'s list, and keeps it', async () => {
+  put(FILE, committed);
+  answer = (_, res) => res.end(JSON.stringify(list([home(2), home(3, { type: 'castle' })])));
+  const { code, out } = await run();
+  assert.equal(code, 0);
+  assert.equal(fileHomes(), 'XX-TST-002,XX-TST-003');
+  assert.match(out, /::warning.*XX-TST-003/);
+  assert.equal(readFileSync(CACHE, 'utf8'), readFileSync(FILE, 'utf8'));
+});
+
+await check('a feed that fails in any way leaves the last good copy, with a warning, and never fails the build', async () => {
+  const older = list([home(4)], { generatedAt: '2026-12-01T00:00:00Z' });
+  const ways = {
+    'a server error': (_, res) => { res.statusCode = 503; res.end('Temporarily unavailable'); },
+    'not found': (_, res) => { res.statusCode = 404; res.end('Not found'); },
+    'a page instead': (_, res) => res.end('<!doctype html><p>Hello'),
+    'cut off': (_, res) => { res.setHeader('content-length', '99999'); res.write('{"generatedAt":'); setTimeout(() => res.destroy(), 20); },
+    'no home': (_, res) => res.end(JSON.stringify(list([]))),
+    'no readable home': (_, res) => res.end(JSON.stringify(list([home(5, { type: 'castle' })]))),
+    'an old list': (_, res) => res.end(JSON.stringify(older)),
+    'no answer': () => {},
+  };
+  for (const [what, way] of Object.entries(ways)) {
+    put(FILE, committed); // as a fresh checkout has it
+    put(CACHE, list([home(2)]));
+    answer = way;
+    const { code, out } = await run();
+    assert.equal(code, 0, what);
+    assert.equal(fileHomes(), 'XX-TST-002', what);
+    assert.match(out, /::warning title=Homes list::/, what);
+  }
+  // Without a cache: the committed copy. With neither readable: nothing is written over.
+  rmSync(CACHE);
+  put(FILE, committed);
+  answer = ways['a server error'];
+  await run();
+  assert.equal(fileHomes(), 'XX-TST-001');
+  rmSync(CACHE);
+  put(FILE, 'broken');
+  assert.equal((await run()).code, 0);
+  assert.equal(readFileSync(FILE, 'utf8'), 'broken');
+});
+
+await check('a preview\'s copy in public/', async () => {
+  put(FILE, committed);
+  put(join(root, 'public/homes.preview.json'), list([home(6)]));
+  await run({ NEXT_PUBLIC_HOMES_URL: '/homes.preview.json' });
+  assert.equal(fileHomes(), 'XX-TST-006');
+});
+
+server.closeAllConnections();
+server.close();
+rmSync(root, { recursive: true, force: true });
+
+if (problems.length) {
+  console.error(`test-homes: ${problems.length} problem(s)\n- ${problems.join('\n- ')}`);
+  process.exit(1);
+}
+console.log(`test-homes: ${passed} checks passed (reading the list, homes it can't read, the copy a page keeps, a home's own page, prices, words for search results, photos, the build's fetch).`);
