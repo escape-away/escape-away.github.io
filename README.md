@@ -16,6 +16,8 @@ npm run build          # static export into out/ (pre-resizes photos first)
 npm run serve:out      # serve out/ like GitHub Pages (gzip, AVIF), http://127.0.0.1:4174
 npm run check:export   # every page in both languages: lang/dir, canonical, hreflang, titles, noindex, photos
 npm run test:forms     # the forms' sheet script, run in Node: rows, scores, alerts, refusals
+npm run homes          # the booking system's homes list into data/homes.json, as the deploy does before a build
+npm run test:homes     # the homes list's rules, and the build's fetch against a feed that fails
 npm run test:arabic    # Arabic search folding, place search, and en/ar messages in step
 ```
 
@@ -25,7 +27,9 @@ Copy `.env.example` to `.env.local` to change the site URL, the WhatsApp number,
 
 | What | Where |
 | --- | --- |
-| Units (the shape of the System Blueprint's units table) | `data/units.json` |
+| Homes | The booking system. Staff publish them there; `homes.json` on feed.escape-away.com brings them here (`src/lib/homes-list.ts`, `src/lib/use-homes.ts`) |
+| The build's last copy of the homes, when nothing newer can be read. Never edited by hand | `data/homes.json` |
+| Today's 21 homes and their photos as the site first had them, kept for the record | `data/units.json`, `photos/units/` |
 | Destinations, their intros and local guides | `data/destinations.json` |
 | Arabic names of compounds | `data/compounds.json` |
 | Guest reviews (real ones only; a home's code, or null for Escape Away itself) | `data/reviews.json` |
@@ -46,9 +50,16 @@ The explorer on the homepage (list, map with price pins and EA clusters, filters
 - **Without a Mapbox token** (the default): the map runs on MapLibre GL JS, Mapbox GL's open-source twin, with OpenFreeMap's free tiles. No account, no key, no usage limit; the map credits OpenFreeMap, OpenMapTiles and OpenStreetMap in its corner.
 - **With a token**: set `NEXT_PUBLIC_MAPBOX_TOKEN` to a public `pk.` token (in Mapbox, limit it to the site's address) and rebuild. The same explorer then uses Mapbox GL JS on Mapbox's light style, recoloured to the brand palette. This path has not been tried with a real token yet; check it once one exists.
 - The map library, its stylesheet and its worker load only when the map is about to be seen. Clustering is Supercluster. The basemap colours are the `--map-*` tokens in `design/tokens.css`.
-- Pins are approximate on purpose (`pinApprox` in `data/units.json`). A pin shows the starting price once `fromPriceUsd` is set, and the kind of home until then. The price filter appears once two or more units have a price.
-- Prices are set in US dollars only (`fromPriceUsd`, whole dollars a night). The pound figure beside each price is derived from it at the rate in `data/currency.json`. The deploy refreshes that rate every morning (a scheduled run at 03:30 UTC, `scripts/update-rate.mjs`, from the free exchange-api), using it for that build only. If the rate source is down, the build keeps the rate in the file and the run shows a warning. `npm run rate` refreshes the file by hand. `src/lib/pricing.ts` is the one place that converts and formats money, and the payment gateway should charge from it too.
+- Pins are approximate on purpose: the booking system gives each home a public point of its own, about where it is and never its address. A home without one is in every list and off the map.
+- Prices are set by staff in the booking system, in whole US dollars or pounds a night. Every page shows dollars first, rounded down, and pounds beside them, to the nearest 10. The rate comes with the homes list; the build's own (`data/currency.json`, refreshed every morning by `scripts/update-rate.mjs`) stands in when it is newer or the list has none. `nightPrice` in `src/lib/homes-list.ts` is the one place that converts.
 - Any server for the static export must send `.mjs` files as JavaScript (GitHub Pages and `next start` do; `npm run serve:out` does too), or the map's worker can't start and the map shows its "didn't load" state.
+
+## The homes, live
+
+- **Every list reads the live homes** in the visitor's browser: one shared read per page, 6 seconds at most (`src/lib/use-homes.ts`). Until it is in, or if it can't be read, the page shows the copy it was built with, so the site never goes blank.
+- **The nightly build** (03:30 UTC) reads the same list first (`npm run homes`), so each home gets a full page for Google and for link previews. If the feed can't be read, the build uses the last list any build read, and the run shows a warning.
+- **An area** shows in menus, tiles and the search once it has a published home. Its page is built before that, listed nowhere.
+- GitHub pauses the nightly build after 60 days without a commit, and emails first. Visitors still see the live homes; only search engines and link previews fall behind until someone presses the button on the Actions tab.
 
 ## Saved stays and the header search
 

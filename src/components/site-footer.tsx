@@ -1,8 +1,10 @@
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
 import { Link } from '@/i18n/navigation';
-import { destinations } from '@/lib/destinations';
+import { allDestinations } from '@/lib/destinations';
 import { site, whatsappLink } from '@/lib/site';
+import { builtCounts, homes } from '@/lib/units';
+import { AreaLinks } from './area-links';
 import { EaMark } from './ea-mark';
 import { EmailText } from './email-text';
 import { LanguageSwitch } from './language-switch';
@@ -29,13 +31,11 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
             {t('destinations')}
           </h2>
           <ul className="mt-3">
-            {destinations.map((d) => (
-              <li key={d.slug}>
-                <Link href={`/destinations/${d.slug}`} className={linkClass}>
-                  {d.name[locale]}
-                </Link>
-              </li>
-            ))}
+            <AreaLinks
+              areas={allDestinations.map((d) => ({ slug: d.slug, name: d.name[locale], built: (builtCounts.areas[d.slug] ?? 0) > 0 }))}
+              asOf={homes.generatedAt}
+              className={linkClass}
+            />
           </ul>
         </nav>
 

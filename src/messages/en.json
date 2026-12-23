@@ -335,6 +335,7 @@
     "whatsappText": "Hello Escape Away, I’m interested in {name} ({code}). Is it free?"
   },
   "listing": {
+    "metaTail": "Book it directly with Escape Away. Support around the clock.",
     "breadcrumb": "Breadcrumb",
     "photosOf": "Photos of {name}",
     "openPhoto": "Open photo {index} of {count}",

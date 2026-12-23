@@ -7,7 +7,7 @@ import type { ExplorerPhoto } from '@/lib/explorer';
 import { formatNumber } from '@/lib/format';
 import { lenis } from '@/lib/search-state';
 import { ChevronIcon, CloseIcon } from '../explorer/icons';
-import { SlotImage } from '../slot-image';
+import { HomePhoto } from '../home-photo';
 
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -107,7 +107,7 @@ export function Gallery({ photos, name }: { photos: ExplorerPhoto[]; name: strin
     <div className="gallery-wrap">
       <ul ref={row} className="gallery" data-count={Math.min(count, 5)} aria-label={t('photosOf', { name })}>
         {photos.map((p, i) => (
-          <li key={p.slot} className="gallery__tile" data-index={i}>
+          <li key={p.photo.name} className="gallery__tile" data-index={i}>
             <button
               type="button"
               className="gallery__open"
@@ -115,14 +115,11 @@ export function Gallery({ photos, name }: { photos: ExplorerPhoto[]; name: strin
               aria-haspopup="dialog"
               onClick={(e) => show(i, e.currentTarget)}
             >
-              <SlotImage
-                slot={p.slot}
+              <HomePhoto
+                photo={p.photo}
                 alt=""
-                width={p.width}
-                height={p.height}
                 sizes={i === 0 ? '(max-width: 48rem) 88vw, 50vw' : '(max-width: 48rem) 88vw, 22vw'}
                 eager={i === 0}
-                color={p.color}
               />
             </button>
           </li>
@@ -165,8 +162,8 @@ export function Gallery({ photos, name }: { photos: ExplorerPhoto[]; name: strin
         </div>
         <div ref={track} className="viewer__track">
           {photos.map((p, i) => (
-            <figure key={p.slot} className="viewer__slide" data-index={i}>
-              <SlotImage slot={p.slot} alt={p.alt} width={p.width} height={p.height} sizes="100vw" color={p.color} />
+            <figure key={p.photo.name} className="viewer__slide" data-index={i}>
+              <HomePhoto photo={p.photo} alt={p.alt} sizes="100vw" />
             </figure>
           ))}
         </div>

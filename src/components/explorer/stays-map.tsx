@@ -10,7 +10,7 @@ import { formatNumber } from '@/lib/format';
 import { CarryLink } from '../carry-link';
 import { EaMark } from '../ea-mark';
 import { PriceLine } from '../price-line';
-import { SlotImage } from '../slot-image';
+import { HomePhoto } from '../home-photo';
 import { CloseIcon, FitIcon, MinusIcon, PlusIcon } from './icons';
 import {
   loadEngine,
@@ -157,7 +157,6 @@ function Marker({ live, lngLat, z, children }: { live: Live; lngLat: LngLat; z: 
  */
 export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHover, empty, fallback, fitZoom = FIT_ZOOM }: Props) {
   const t = useTranslations('explorer');
-  const tStays = useTranslations('stays');
   const locale = useLocale() as Locale;
   const previewId = useId();
   const host = useRef<HTMLDivElement>(null);
@@ -525,19 +524,12 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
             <div ref={preview} id={previewId} className="map-preview" key={chosen.slug}>
               <span className="map-preview__photo soft-arch">
                 {chosen.photo ? (
-                  <SlotImage
-                    slot={chosen.photo.slot}
-                    alt={chosen.photo.alt}
-                    width={chosen.photo.width}
-                    height={chosen.photo.height}
-                    sizes="144px"
-                    color={chosen.photo.color}
-                  />
+                  <HomePhoto photo={chosen.photo.photo} alt={chosen.photo.alt} sizes="144px" />
                 ) : null}
               </span>
               <div className="map-preview__text">
                 <p className="map-preview__name">
-                  <CarryLink href={chosen.href} className="map-preview__link">
+                  <CarryLink href={chosen.href} fresh={chosen.fresh} className="map-preview__link">
                     {chosen.name}
                   </CarryLink>
                 </p>
@@ -546,7 +538,6 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
                 <p className="map-preview__price tabular">
                   <PriceLine price={chosen.price} />
                 </p>
-                {chosen.sample ? <p className="map-preview__sample">{tStays('sample')}</p> : null}
               </div>
               <button
                 type="button"

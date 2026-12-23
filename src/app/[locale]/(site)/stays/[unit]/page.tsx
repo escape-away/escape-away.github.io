@@ -3,16 +3,14 @@ import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
 import { Link } from '@/i18n/navigation';
-import { amenities } from '@/lib/amenities';
-import { getDestination } from '@/lib/destinations';
-import type { ExplorerPhoto } from '@/lib/explorer';
 import { formatNumber } from '@/lib/format';
-import { imageSlot } from '@/lib/images';
+import { metaLines, pageTitles } from '@/lib/homes-list';
+import type { StaysWords } from '@/lib/pricing';
 import { reviewsOf } from '@/lib/reviews';
-import { ogImage, pageMetadata, titleText } from '@/lib/seo';
+import { homeImage, pageMetadata } from '@/lib/seo';
 import { site } from '@/lib/site';
 import { jsonLd, listingStructuredData } from '@/lib/structured-data';
-import { compoundName, getUnit, units, type Unit } from '@/lib/units';
+import { compoundName, getUnit, homes, homesForLists, units } from '@/lib/units';
 import { AreaMap } from '@/components/listing/area-map';
 import { Gallery } from '@/components/listing/gallery';
 import { ListingReviews } from '@/components/listing/listing-reviews';
@@ -30,24 +28,18 @@ export function generateStaticParams() {
 
 type Props = { params: Promise<{ locale: Locale; unit: string }> };
 
-function photosOf(unit: Unit, locale: Locale): ExplorerPhoto[] {
-  return unit.photos.flatMap((slot) => {
-    const image = imageSlot(slot);
-    return image ? [{ slot, alt: image.alt[locale], width: image.width, height: image.height, color: image.color }] : [];
-  });
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, unit: slug } = await params;
   const unit = getUnit(slug);
   if (!unit) return {};
-  const lead = photosOf(unit, locale)[0];
+  const t = await getTranslations({ locale, namespace: 'listing' });
+  const lead = unit.photos[0];
   return pageMetadata({
     locale,
     path: `/stays/${unit.slug}`,
-    title: titleText(unit.name[locale]),
-    description: unit.description[locale],
-    image: lead ? ogImage(lead.slot, locale) : undefined,
+    title: pageTitles(units, locale).get(unit.code)!,
+    description: metaLines(units, locale, t('metaTail')).get(unit.code)!,
+    image: lead ? homeImage(lead, locale) : undefined,
   });
 }
 
@@ -65,12 +57,11 @@ export default async function UnitPage({ params }: Props) {
   const t = await getTranslations({ locale, namespace: 'listing' });
   const tStays = await getTranslations({ locale, namespace: 'stays' });
   const tTrust = await getTranslations({ locale, namespace: 'trust' });
-  const destination = getDestination(unit.destination)!;
-  const { price } = await unitFacts(unit, locale);
+  const area = homes.labels.areas[unit.destination];
+  const { price } = unitFacts(unit, homes, locale, tStays as StaysWords);
   const compound = compoundName(unit, locale);
-  const photos = photosOf(unit, locale);
+  const photos = unit.photos.map((photo) => ({ photo, alt: photo.alt[locale] }));
   const n = (v: number) => formatNumber(locale, v);
-  const { lat, lng } = unit.pinApprox;
 
   const facts = [
     t('guests', { count: unit.guests, countText: n(unit.guests) }),
@@ -80,16 +71,16 @@ export default async function UnitPage({ params }: Props) {
   ];
 
   // More stays: the same destination first, then the rest. The page shows three that sleep the party.
-  const others = units
+  const others = homesForLists.units
     .filter((u) => u.slug !== unit.slug)
     .sort((a, b) => Number(b.destination === unit.destination) - Number(a.destination === unit.destination));
 
   const data = listingStructuredData({
     unit,
     locale,
-    destination: destination.name[locale],
+    destination: area[locale],
     compound,
-    photoSlots: photos.map((p) => p.slot),
+    photos: unit.photos,
     reviews: reviewsOf(unit.code),
   });
 
@@ -106,7 +97,7 @@ export default async function UnitPage({ params }: Props) {
               </li>
               <li>
                 <Link href={`/destinations/${unit.destination}`} className="link-underline">
-                  {destination.name[locale]}
+                  {area[locale]}
                 </Link>
               </li>
               <li aria-current="page">{unit.name[locale]}</li>
@@ -117,9 +108,8 @@ export default async function UnitPage({ params }: Props) {
           </h1>
           <div className="listing__where">
             <span>
-              {compound} · {destination.name[locale]}
+              {compound} · {area[locale]}
             </span>
-            {unit.sample ? <span className="tag">{tStays('sample')}</span> : null}
             <SaveButton slug={unit.slug} name={unit.name[locale]} variant="page" />
           </div>
         </header>
@@ -134,11 +124,6 @@ export default async function UnitPage({ params }: Props) {
                   <li key={fact}>{fact}</li>
                 ))}
               </ul>
-              {unit.sample ? (
-                <p className="listing__sample">
-                  <strong>{tStays('sample')}.</strong> {tStays('sampleNote')}
-                </p>
-              ) : null}
               <p className="listing__about">{unit.description[locale]}</p>
             </div>
 
@@ -148,7 +133,7 @@ export default async function UnitPage({ params }: Props) {
               </h2>
               <ul className="dots dots--two">
                 {unit.amenities.map((a) => (
-                  <li key={a}>{amenities[a][locale]}</li>
+                  <li key={a}>{homes.labels.amenities[a][locale]}</li>
                 ))}
               </ul>
             </section>
@@ -168,8 +153,8 @@ export default async function UnitPage({ params }: Props) {
               <h2 id="where-title" className="listing__h2">
                 {t('whereTitle')}
               </h2>
-              <p className="listing__text">{t('whereText', { area: `${compound}, ${destination.name[locale]}` })}</p>
-              {lat != null && lng != null ? <AreaMap center={[lng, lat]} /> : null}
+              <p className="listing__text">{t('whereText', { area: `${compound}, ${area[locale]}` })}</p>
+              {unit.point ? <AreaMap center={[unit.point.lng, unit.point.lat]} /> : null}
             </section>
 
             <section className="listing__section" aria-labelledby="know-title">
@@ -209,12 +194,12 @@ export default async function UnitPage({ params }: Props) {
           cards={others.map((u) => ({
             slug: u.slug,
             guests: u.guests,
-            card: <UnitCard unit={u} locale={locale} sizes="(max-width: 40rem) 100vw, (max-width: 64rem) 50vw, 400px" />,
+            card: <UnitCard unit={u} data={homesForLists} sizes="(max-width: 40rem) 100vw, (max-width: 64rem) 50vw, 400px" />,
           }))}
         />
       ) : null}
 
-      {data ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(data) }} /> : null}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(data) }} />
     </>
   );
 }

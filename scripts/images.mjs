@@ -52,15 +52,16 @@ async function originalOf(slot) {
   return cached;
 }
 
-const { slots } = JSON.parse(await readFile(join(root, 'data', 'images.json'), 'utf8'));
+// The homes' photos (their slots start with "unit-") come from the booking system's feed site in their widths already,
+// so none is made here. Their slots and files stay for the record.
+const slots = JSON.parse(await readFile(join(root, 'data', 'images.json'), 'utf8')).slots.filter((s) => !s.slot.startsWith('unit-'));
 const manifest = {};
 
 // The pictures a shared link shows (WhatsApp, Facebook, X) are 1200 by 630, the landscape size those
 // apps expect, cropped around the most eventful part of the photo, as a JPEG every app reads. Made only
-// for the slots pages share: the hero, the owners photo, each destination's photo and each stay's lead.
-const { units } = JSON.parse(await readFile(join(root, 'data', 'units.json'), 'utf8'));
+// for the slots pages share: the hero, the owners photo and each destination's photo. A home's is on the feed site.
 const { destinations } = JSON.parse(await readFile(join(root, 'data', 'destinations.json'), 'utf8'));
-const SHARE = new Set(['hero-01', 'owner-design', ...destinations.map((d) => d.photo), ...units.map((u) => u.photos[0])]);
+const SHARE = new Set(['hero-01', 'owner-design', ...destinations.map((d) => d.photo)]);
 let written = 0;
 let skipped = 0;
 

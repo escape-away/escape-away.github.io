@@ -1,30 +1,28 @@
-import currency from '@data/currency.json';
 import type { Locale } from '@/i18n/routing';
 import { formatEgp, formatUsd } from './format';
+import { nightPrice, type Rate, type Unit } from './homes-list';
 
 /**
- * Money on the website. Prices are set in one currency, US dollars, as whole dollars a night
- * (fromPriceUsd in data/units.json). The Egyptian pound figure beside a price is always derived
- * from the dollar amount at the rate in data/currency.json, and only ever shown as approximate.
- * Whatever charges a guest later (the payment gateway) should start from the same dollar amount
- * and these helpers, so the price a guest sees and the price they pay come from one place.
+ * Money on the website. Staff set each home's nightly price in the booking system, in whole dollars or pounds, and the
+ * homes list brings it here with the day's rate. Every page shows dollars first and the pounds beside them, rounded to
+ * the nearest EGP 10 and marked as approximate (nightPrice in homes-list.ts is the one place that converts).
  */
-export type Currency = 'USD' | 'EGP';
-export type Money = { amount: number; currency: Currency };
 
 /** A price as the page shows it: the dollar line, and its pound equivalent set smaller after it. */
 export type PriceText = { text: string; equivalent: string | null };
 
-if (!(currency.egpPerUsd > 0)) throw new Error('data/currency.json: egpPerUsd must be a positive number');
+/** The words of the "stays" messages, as useTranslations and getTranslations both give them. */
+export type StaysWords = (key: 'from' | 'equivalent' | 'priceOnRequest' | 'facts', values?: Record<string, string | number>) => string;
 
-export const usd = (amount: number): Money => ({ amount, currency: 'USD' });
-
-/** The amount in pounds at the site's rate, rounded to the nearest EGP 10. */
-export function toEgp(money: Money): Money {
-  if (money.currency === 'EGP') return money;
-  return { amount: Math.round((money.amount * currency.egpPerUsd) / 10) * 10, currency: 'EGP' };
+export function priceText(price: Unit['price'], rate: Rate | null, locale: Locale, t: StaysWords): PriceText {
+  // Without any rate (never in practice: the build has one), a price in dollars still shows, alone.
+  if (!rate) return price.currency === 'USD' ? { text: t('from', { price: formatUsd(locale, price.night) }), equivalent: null } : { text: t('from', { price: formatEgp(locale, price.night) }), equivalent: null };
+  const { usd, egp } = nightPrice(price, rate.egpPerUsd);
+  if (usd === null) return { text: t('from', { price: formatEgp(locale, egp) }), equivalent: null };
+  return { text: t('from', { price: formatUsd(locale, usd) }), equivalent: t('equivalent', { price: formatEgp(locale, egp) }) };
 }
 
-export function formatMoney(locale: Locale, { amount, currency: code }: Money) {
-  return code === 'EGP' ? formatEgp(locale, amount) : formatUsd(locale, amount);
+/** The nightly price in whole dollars, for the map's pins and the price filter. */
+export function priceUsd(price: Unit['price'], rate: Rate | null): number | null {
+  return rate ? nightPrice(price, rate.egpPerUsd).usd : price.currency === 'USD' ? price.night : null;
 }

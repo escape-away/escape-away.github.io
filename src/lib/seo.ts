@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { routing, type Locale } from '@/i18n/routing';
+import { sharePicture, type HomePhoto } from './homes-list';
 import { imageSlot } from './images';
+import { localePath } from './locale-path';
 import { site } from './site';
 
 /**
@@ -13,11 +15,12 @@ export function ogImage(slot: string, locale: Locale) {
   return { url: `${site.url}/img/${slot}/share.jpg`, width: 1200, height: 630, alt: image.alt[locale] };
 }
 
-/** A path inside a locale, in the trailing-slash form the static export writes. */
-export function localePath(locale: Locale, path = '/') {
-  const inner = path.replace(/^\/+|\/+$/g, '');
-  return inner ? `/${locale}/${inner}/` : `/${locale}/`;
+/** A home's photo as the picture a shared link shows: the 1200 by 630 JPEG the upload makes of every photo. */
+export function homeImage(photo: HomePhoto, locale: Locale) {
+  return { url: sharePicture(site.photosUrl, photo), width: 1200, height: 630, alt: photo.alt[locale] };
 }
+
+export { localePath };
 
 type PageMeta = {
   locale: Locale;
@@ -30,17 +33,6 @@ type PageMeta = {
   /** The picture a shared link shows (WhatsApp, Facebook, X), as an absolute URL. */
   image?: { url: string; width: number; height: number; alt: string };
 };
-
-/**
- * A name short enough for a <title>: search results show about 60 characters, so a long listing
- * name is cut at a word with an ellipsis there. The page itself keeps the full name.
- */
-export function titleText(text: string, max = 55) {
-  if (text.length <= max) return text;
-  const cut = text.slice(0, max - 1);
-  const space = cut.lastIndexOf(' ');
-  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,،:;·-]+$/u, '')}…`;
-}
 
 /** Title, description, canonical and the language pair (with English as x-default) for one page. */
 export function pageMetadata({ locale, path = '/', title, description, absolute, image }: PageMeta): Metadata {

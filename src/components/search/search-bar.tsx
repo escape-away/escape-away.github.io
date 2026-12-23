@@ -7,11 +7,11 @@ import { shortDate } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import { matchesAll, normalize } from '@/lib/normalize';
 import { requestMapView } from '@/lib/explorer-view';
-import type { WhereOption } from '@/lib/search-options';
 import { lenis, scrollToSection, setSearch, useSearch } from '@/lib/search-state';
 import { DateRange } from './date-range';
 import { GuestsPanel, type Guests } from './guests-panel';
 import { useDismiss } from './use-dismiss';
+import { useWhereOptions, type WhereSource } from './use-where-options';
 import { WhereField } from './where-field';
 
 type Panel = 'where' | 'dates' | 'guests' | null;
@@ -21,7 +21,8 @@ type Panel = 'where' | 'dates' | 'guests' | null;
  * onto the map of the stays below. Every popover grows from the field that opened it. The header's
  * compact search opens the same bar in a panel, and closes it on search (onSearched).
  */
-export function SearchBar({ locale, options, onSearched }: { locale: Locale; options: WhereOption[]; onSearched?: () => void }) {
+export function SearchBar({ locale, source, onSearched }: { locale: Locale; source: WhereSource; onSearched?: () => void }) {
+  const options = useWhereOptions(source);
   const t = useTranslations('search');
   const id = useId();
   const current = useSearch();
@@ -41,7 +42,17 @@ export function SearchBar({ locale, options, onSearched }: { locale: Locale; opt
     setWhere({ text: option ? option.label[locale] : current.where, value: option ? option.value : current.where });
     setDates({ checkin: current.checkin, checkout: current.checkout });
     setGuests({ adults: current.adults, children: current.children, infants: current.infants });
-  }, [current, options, locale]);
+    // Only when the address changes: new suggestions arriving never undo what someone is typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, locale]);
+
+  // A place from the address that only the live homes list knows gets its name once that is in.
+  useEffect(() => {
+    setWhere((was) => {
+      const option = was.value && was.text === was.value ? options.find((o) => o.value === was.value) : undefined;
+      return option ? { text: option.label[locale], value: option.value } : was;
+    });
+  }, [options, locale]);
 
   const dismiss = useCallback(
     (reason: 'outside' | 'escape') => {

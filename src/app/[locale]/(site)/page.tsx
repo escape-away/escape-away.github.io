@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
-import { whereOptions } from '@/lib/search-options';
 import { ogImage, pageMetadata } from '@/lib/seo';
 import { homeStructuredData, jsonLd } from '@/lib/structured-data';
+import { whereSource } from '@/lib/where-source';
 import { Collections } from '@/components/home/collections';
 import { DestinationsScroll } from '@/components/home/destinations-scroll';
 import { Faq } from '@/components/home/faq';
@@ -42,7 +42,7 @@ export default async function HomePage({ params }: Props) {
     <>
       <Hero locale={locale} />
       {/* Past the hero, the header carries the search (a pill that opens it in a panel). */}
-      <CompactSearch locale={locale} options={whereOptions()} />
+      <CompactSearch locale={locale} source={whereSource} />
       <Collections locale={locale} />
       <DestinationsScroll locale={locale} />
       <StaysSection locale={locale} />

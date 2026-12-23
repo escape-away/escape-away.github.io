@@ -1,12 +1,11 @@
 import raw from '@data/reviews.json';
 import type { Locale } from '@/i18n/routing';
 import type { Localized } from './destinations';
-import { units } from './units';
 
 /** One real guest review, in the language the guest wrote it. */
 export type Review = {
   id: string;
-  /** The unit's code, or null for a review of Escape Away itself. */
+  /** The unit's code, or null for a review of Escape Away itself. A home that has left the site keeps its reviews here. */
   unit: string | null;
   /** The guest's first name, written in each script. */
   name: Localized;
@@ -21,13 +20,12 @@ export type Review = {
 
 /** Fails the build with a readable message when a review can't be shown honestly. */
 function validate(list: Review[]) {
-  const codes = new Set(units.map((u) => u.code));
   const seen = new Set<string>();
   for (const r of list) {
     const where = `data/reviews.json (${r.id ?? 'no id'})`;
     if (!r.id || seen.has(r.id)) throw new Error(`${where}: every review needs its own id`);
     seen.add(r.id);
-    if (r.unit !== null && !codes.has(r.unit)) throw new Error(`${where}: no unit with code "${r.unit}"`);
+    if (r.unit !== null && !/^[A-Z0-9-]{1,40}$/.test(r.unit)) throw new Error(`${where}: unit must be a home's code, or null`);
     if (!r.name?.en?.trim() || !r.name?.ar?.trim() || !r.text?.trim()) throw new Error(`${where}: a review needs the guest's first name in both scripts and their words`);
     if (r.rating !== null && !(Number.isInteger(r.rating) && r.rating >= 1 && r.rating <= 5)) {
       throw new Error(`${where}: rating must be a whole number from 1 to 5, or null`);

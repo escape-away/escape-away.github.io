@@ -1,6 +1,7 @@
 import raw from '@data/destinations.json';
 import type { Locale } from '@/i18n/routing';
 import { destinationSlugs, type DestinationSlug } from './destination-slugs';
+import { builtCounts } from './units';
 
 export type Localized = Record<Locale, string>;
 
@@ -33,11 +34,6 @@ export type DestinationGuide = {
 
 export type Destination = {
   slug: DestinationSlug;
-  /**
-   * Kept off the site (no page, tile, search option or footer link) until it has homes to show.
-   * Its guide stays in the file, ready for the day it comes back; the owner form still offers it.
-   */
-  hidden?: boolean;
   name: Localized;
   /** Other names people type for the area, in either language (search folds letter variants itself). */
   aliases: string[];
@@ -50,11 +46,24 @@ export type Destination = {
   guide: DestinationGuide;
 };
 
-/** Every area Escape Away works in, shown or not: the owner form offers them all. */
+/** Every area Escape Away works in. Each has its page; the owner form offers them all. */
 export const allDestinations = raw.destinations as Destination[];
 
-/** The destinations the site shows: pages, homepage tiles, search, footer, sitemap. */
-export const destinations = allDestinations.filter((d) => !d.hidden);
+/**
+ * The areas with a home in this build: in menus, tiles, search and the sitemap. The others' pages are built too, listed
+ * nowhere and kept from search engines, so that an area's first home finds its page ready.
+ */
+export const destinations = allDestinations.filter((d) => builtCounts.areas[d.slug]);
+
+/** What the browser needs of every area to list it, search it and frame it on the map, without its guide. */
+export type AreaInfo = { slug: string; name: Localized; aliases: string[]; center: [number, number]; zoom: number };
+export const areaInfo: AreaInfo[] = allDestinations.map((d) => ({
+  slug: d.slug,
+  name: d.name,
+  aliases: d.aliases,
+  center: [d.center.lng, d.center.lat],
+  zoom: d.zoom,
+}));
 
 for (const d of allDestinations) {
   if (!destinationSlugs.includes(d.slug)) throw new Error(`data/destinations.json: unknown slug "${d.slug}"`);
@@ -64,5 +73,5 @@ for (const d of allDestinations) {
 }
 
 export function getDestination(slug: string) {
-  return destinations.find((d) => d.slug === slug);
+  return allDestinations.find((d) => d.slug === slug);
 }

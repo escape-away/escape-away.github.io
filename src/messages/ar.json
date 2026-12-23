@@ -335,6 +335,7 @@
     "whatsappText": "أهلاً Escape\u00a0Away، عندي استفسار عن {name} ({code}). هل المكان متاح؟"
   },
   "listing": {
+    "metaTail": "احجزها مباشرةً مع Escape Away، ودعم على مدار الساعة.",
     "breadcrumb": "مسار التصفح",
     "photosOf": "صور {name}",
     "openPhoto": "افتح الصورة {index} من {count}",

@@ -1,21 +1,15 @@
-import { getTranslations } from 'next-intl/server';
+import { useLocale, useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
-import { getDestination } from '@/lib/destinations';
-import { CarryLink } from './carry-link';
 import { formatNumber } from '@/lib/format';
-import { firstPhoto } from '@/lib/images';
-import { formatMoney, toEgp, usd, type PriceText } from '@/lib/pricing';
-import { compoundName, type Unit } from '@/lib/units';
-import { Photo } from './photo';
+import type { HomesData, Unit } from '@/lib/homes-list';
+import { priceText, type StaysWords } from '@/lib/pricing';
+import { CarryLink } from './carry-link';
+import { HomePhoto } from './home-photo';
 import { PriceLine } from './price-line';
 import { SaveButton } from './save-button';
 
-export async function unitFacts(unit: Unit, locale: Locale) {
-  const t = await getTranslations({ locale, namespace: 'stays' });
-  const from = unit.fromPriceUsd ? usd(unit.fromPriceUsd) : null;
-  const price: PriceText = from
-    ? { text: t('from', { price: formatMoney(locale, from) }), equivalent: t('equivalent', { price: formatMoney(locale, toEgp(from)) }) }
-    : { text: t('priceOnRequest'), equivalent: null };
+/** "7 guests · 3 bedrooms · 2 baths", and the price line. */
+export function unitFacts(unit: Unit, data: HomesData, locale: Locale, t: StaysWords) {
   return {
     facts: t('facts', {
       guests: unit.guests,
@@ -25,52 +19,63 @@ export async function unitFacts(unit: Unit, locale: Locale) {
       bedroomsText: formatNumber(locale, unit.bedrooms),
       bathsText: formatNumber(locale, unit.baths),
     }),
-    price,
-    sample: unit.sample ? t('sample') : null,
+    price: priceText(unit.price, data.rate, locale, t),
   };
 }
 
-/** A unit in a list. The whole card is one link; the photo zooms inside its soft arch on hover. */
-export async function UnitCard({
+/**
+ * A unit in a list. The whole card is one link; the photo zooms inside its soft arch on hover. Drawn in the build and
+ * again in the browser once the live homes list is in.
+ */
+export function UnitCard({
   unit,
-  locale,
+  data,
+  fresh = false,
   headingLevel = 'h3',
   sizes = '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw',
 }: {
   unit: Unit;
-  locale: Locale;
+  /** The list the unit is from: the names of its area and compound, and the day's rate. */
+  data: HomesData;
+  /** Published since this build: see CarryLink. */
+  fresh?: boolean;
   headingLevel?: 'h2' | 'h3';
   /** The width the photo takes at each breakpoint. */
   sizes?: string;
 }) {
-  const { facts, price, sample } = await unitFacts(unit, locale);
-  const destination = getDestination(unit.destination);
+  const t = useTranslations('stays');
+  const locale = useLocale() as Locale;
+  const { facts, price } = unitFacts(unit, data, locale, t as StaysWords);
   const Heading = headingLevel;
+  const cover = unit.photos[0];
 
   return (
     <article className="group relative grid content-start gap-2">
       <span className="soft-arch mb-2 block aspect-[4/3]">
-        <Photo
-          slot={firstPhoto(unit.photos)}
-          locale={locale}
-          sizes={sizes}
-          className="transition-transform duration-[var(--duration-slow)] ease-[var(--ease-out)] group-hover:scale-[1.03]"
-        />
+        {cover ? (
+          <HomePhoto
+            photo={cover}
+            alt={cover.alt[locale]}
+            sizes={sizes}
+            className="transition-transform duration-[var(--duration-slow)] ease-[var(--ease-out)] group-hover:scale-[1.03]"
+          />
+        ) : (
+          <span aria-hidden="true" className="block size-full bg-sand" />
+        )}
       </span>
       <Heading className="line-clamp-3 pb-[var(--clamp-room)] font-body text-[length:var(--text-body)] font-medium leading-[var(--leading-clamp)] tracking-normal">
-        <CarryLink href={`/stays/${unit.slug}`} className="no-underline after:absolute after:inset-0">
+        <CarryLink href={`/stays/${unit.slug}`} fresh={fresh} className="no-underline after:absolute after:inset-0">
           {unit.name[locale]}
         </CarryLink>
       </Heading>
       <SaveButton slug={unit.slug} name={unit.name[locale]} />
       <p className="text-[length:var(--text-small)] text-fg-muted">
-        {compoundName(unit, locale)} · {destination?.name[locale]}
+        {data.labels.compounds[unit.compound][locale]} · {data.labels.areas[unit.destination][locale]}
       </p>
       <p className="tabular text-[length:var(--text-small)]">{facts}</p>
       <p className="tabular">
         <PriceLine price={price} />
       </p>
-      {sample ? <p className="text-[length:var(--text-label)] text-fg-muted">{sample}</p> : null}
     </article>
   );
 }

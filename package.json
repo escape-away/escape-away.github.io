@@ -19,7 +19,7 @@
     "build:node": "next build",
     "start": "next start",
     "serve:out": "node scripts/serve-out.mjs",
-    "check:export": "node scripts/check-export.mjs",
+    "check:export": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-export.mjs",
     "test:forms": "node scripts/test-forms-script.mjs",
     "test:arabic": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-arabic.mjs",
     "test:availability": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-availability.mjs",

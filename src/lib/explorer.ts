@@ -1,21 +1,24 @@
 import type { AmenityKey } from './amenities';
+import type { HomePhoto } from './homes-list';
 import { matchesAll } from './normalize';
 import type { PriceText } from './pricing';
 import type { SearchState } from './search-state';
 import type { UnitType } from './unit-types';
 
-/** A photo the explorer can draw on the client: the slot plus what the server already resolved. */
-export type ExplorerPhoto = { slot: string; alt: string; width: number; height: number; color: string };
+/** A home's photo with its words in the page's language. */
+export type ExplorerPhoto = { photo: HomePhoto; alt: string };
 
 /**
- * One stay as the explorer needs it: the words already written in the page's language on the server,
- * plus the plain facts the filters and the map work from.
+ * One stay as the explorer needs it: the words already written in the page's language, plus the plain
+ * facts the filters and the map work from.
  */
 export type ExplorerItem = {
   slug: string;
   /** The home's code ("CA-LVR-001"), which names it in the booking system's free dates. */
   code: string;
   href: string;
+  /** Published since this build: its link loads the address itself (CarryLink). */
+  fresh: boolean;
   name: string;
   /** "Marassi · North Coast" */
   area: string;
@@ -26,13 +29,12 @@ export type ExplorerItem = {
   /** What the map pin says: the starting price, or the kind of home until there is one. */
   pin: string;
   photo: ExplorerPhoto | null;
-  sample: boolean;
   destination: string;
   compound: string;
-  type: UnitType;
+  type: string;
   bedrooms: number;
   guests: number;
-  amenities: AmenityKey[];
+  amenities: string[];
   collections: string[];
   /** The nightly "from" price in US dollars, for the price filter. */
   priceUsd: number | null;
@@ -93,7 +95,7 @@ export function matches(item: ExplorerItem, s: SearchState, kind: WhereKind, que
   if (s.collection && !item.collections.includes(s.collection)) return false;
   const party = s.adults + s.children;
   if (party && item.guests < party) return false;
-  if (s.types.length && !s.types.includes(item.type)) return false;
+  if (s.types.length && !(s.types as string[]).includes(item.type)) return false;
   if (s.bedrooms && item.bedrooms < s.bedrooms) return false;
   if (s.amenities.length && !s.amenities.every((a) => item.amenities.includes(a))) return false;
   if (s.priceMin && (item.priceUsd == null || item.priceUsd < s.priceMin)) return false;

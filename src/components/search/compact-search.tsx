@@ -6,10 +6,10 @@ import { useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
 import { shortDate } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
-import type { WhereOption } from '@/lib/search-options';
 import { lenis, useSearch } from '@/lib/search-state';
 import { CloseIcon, SearchIcon } from '../explorer/icons';
 import { SearchBar } from './search-bar';
+import { useWhereOptions, type WhereSource } from './use-where-options';
 
 /** The header's row height (min-h-16): the hero's search counts as gone once it slides under it. */
 const HEADER = 64;
@@ -20,7 +20,8 @@ const HEADER = 64;
  * phones. It shows once the hero's own search has scrolled away, and the hero stays the place to
  * search from while it is on screen.
  */
-export function CompactSearch({ locale, options }: { locale: Locale; options: WhereOption[] }) {
+export function CompactSearch({ locale, source }: { locale: Locale; source: WhereSource }) {
+  const options = useWhereOptions(source);
   const t = useTranslations('search');
   const s = useSearch();
   const id = useId();
@@ -146,7 +147,7 @@ export function CompactSearch({ locale, options }: { locale: Locale; options: Wh
               <CloseIcon />
             </button>
           </div>
-          <div className="compact-search__bar">{open ? <SearchBar locale={locale} options={options} onSearched={hide} /> : null}</div>
+          <div className="compact-search__bar">{open ? <SearchBar locale={locale} source={source} onSearched={hide} /> : null}</div>
         </div>
       </dialog>
     </>

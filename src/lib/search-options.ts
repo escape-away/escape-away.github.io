@@ -1,8 +1,7 @@
-import compoundsRaw from '@data/compounds.json';
 import type { Locale } from '@/i18n/routing';
-import { destinations } from './destinations';
+import type { AreaInfo } from './destinations';
+import type { HomesData } from './homes-list';
 import { normalize } from './normalize';
-import { units } from './units';
 
 /** One suggestion in the hero's Where field: a destination or a compound. */
 export type WhereOption = {
@@ -15,33 +14,24 @@ export type WhereOption = {
   keys: string;
 };
 
-const compounds = compoundsRaw.compounds as Record<string, { ar: string }>;
-
-let built: WhereOption[] | null = null;
-
-/** The same list each call, so a page that hands it to two searches carries it once. */
-export function whereOptions(): WhereOption[] {
-  if (built) return built;
-  const options: WhereOption[] = destinations.map((d) => ({
-    value: d.slug,
-    kind: 'destination',
-    label: d.name,
-    keys: normalize([d.name.en, d.name.ar, ...d.aliases].join(' ')),
-  }));
-
+/** The areas with a home, in the site's order, then the compounds of the homes, in theirs. */
+export function whereOptions(areas: AreaInfo[], data: HomesData): WhereOption[] {
+  const options: WhereOption[] = areas
+    .filter((a) => data.units.some((u) => u.destination === a.slug))
+    .map((a) => ({ value: a.slug, kind: 'destination', label: a.name, keys: normalize([a.name.en, a.name.ar, ...a.aliases].join(' ')) }));
   const seen = new Set<string>();
-  for (const u of units) {
+  for (const u of data.units) {
     if (seen.has(u.compound)) continue;
     seen.add(u.compound);
-    const d = destinations.find((x) => x.slug === u.destination)!;
+    const label = data.labels.compounds[u.compound];
+    const area = areas.find((a) => a.slug === u.destination)!;
     options.push({
       value: u.compound,
       kind: 'compound',
-      label: { en: u.compound, ar: compounds[u.compound]?.ar ?? u.compound },
-      in: d.name,
-      keys: normalize([u.compound, compounds[u.compound]?.ar ?? '', d.name.en, d.name.ar].join(' ')),
+      label,
+      in: area.name,
+      keys: normalize([u.compound, label.en, label.ar, area.name.en, area.name.ar].join(' ')),
     });
   }
-  built = options;
   return options;
 }

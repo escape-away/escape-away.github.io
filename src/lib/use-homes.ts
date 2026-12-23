@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { readCapped } from './availability';
 import { destinationSlugs } from './destination-slugs';
 import { MAX_LIST_BYTES, newerOf, readHomes, type HomesData } from './homes-list';
@@ -92,5 +92,14 @@ export function useHomesView(ask = true): HomesView {
  */
 export function useHomes(built: HomesData, { ask = true }: { ask?: boolean } = {}): HomesData {
   const { data } = useHomesView(ask);
-  return newerOf(built, data);
+  return useMemo(() => newerOf(built, data), [built, data]);
+}
+
+/**
+ * The live list for a part of a page that carries only a number or a name of what was built (`asOf`: when that was
+ * written): null until it is in, when it can't be read, or when it is older.
+ */
+export function useLiveHomes(asOf: string, { ask = true }: { ask?: boolean } = {}): HomesData | null {
+  const { data } = useHomesView(ask);
+  return data && data.generatedAt >= asOf ? data : null;
 }

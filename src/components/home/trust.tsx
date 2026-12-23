@@ -1,12 +1,12 @@
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
-import { Link } from '@/i18n/navigation';
 import { calendarFormat, fromISO } from '@/lib/dates';
 import { formatNumber, intlLocale } from '@/lib/format';
 import { featuredReviews } from '@/lib/reviews';
 import { site } from '@/lib/site';
-import { units } from '@/lib/units';
+import { homes, units } from '@/lib/units';
 import { SectionTitle } from '../section-title';
+import { ReviewHome } from './review-home';
 
 /**
  * Proof, told plainly: the company's real figures in one sentence (never a stat strip), its guest
@@ -46,14 +46,7 @@ export async function Trust({ locale }: { locale: Locale }) {
                       <figcaption>
                         {r.name[locale]}
                         <span className="tabular"> · {month.format(fromISO(`${r.date!.slice(0, 7)}-01`))}</span>
-                        {home ? (
-                          <>
-                            {' · '}
-                            <Link href={`/stays/${home.slug}`} className="trust__home">
-                              {home.name[locale]}
-                            </Link>
-                          </>
-                        ) : null}
+                        {home ? <ReviewHome code={home.code} slug={home.slug} name={home.name[locale]} asOf={homes.generatedAt} /> : null}
                       </figcaption>
                     </figure>
                   </li>

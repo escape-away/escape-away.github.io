@@ -1,55 +1,37 @@
-import type { CSSProperties } from 'react';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
-import { Link } from '@/i18n/navigation';
-import { destinations } from '@/lib/destinations';
-import { formatNumber } from '@/lib/format';
-import { unitsIn } from '@/lib/units';
+import { allDestinations } from '@/lib/destinations';
+import { imageSlot } from '@/lib/images';
+import { builtCounts, homes } from '@/lib/units';
 import { Photo } from '../photo';
 import { SectionTitle } from '../section-title';
+import { AreaTrack, type AreaTile } from './area-track';
 
 /**
- * Act 2 opens with the five places. On wider screens the section holds still (CSS sticky) while
+ * Act 2 opens with the places. On wider screens the section holds still (CSS sticky) while
  * scrolling moves the row sideways (GSAP scrubs the transform); on phones, with reduced motion, or
- * without JavaScript it is a plain swipe row.
+ * without JavaScript it is a plain swipe row. Every area is handed over; the row shows those with homes.
  */
 export async function DestinationsScroll({ locale }: { locale: Locale }) {
   const t = await getTranslations({ locale, namespace: 'destinationsSection' });
-  const td = await getTranslations({ locale, namespace: 'destinations' });
+  const tiles: AreaTile[] = allDestinations.map((d) => ({
+    slug: d.slug,
+    name: d.name[locale],
+    intro: d.intro[locale],
+    built: builtCounts.areas[d.slug] ?? 0,
+    photo: imageSlot(d.photo) ? <Photo slot={d.photo} locale={locale} sizes="(max-width: 768px) 110vw, 41vw" /> : null,
+  }));
 
   return (
-    <section
-      id="destinations"
-      data-dest
-      className="dest bg-cream"
-      aria-labelledby="dest-title"
-      style={{ '--dest-count': destinations.length } as CSSProperties}
-    >
-      <div className="dest__sticky">
+    <AreaTrack
+      tiles={tiles}
+      asOf={homes.generatedAt}
+      head={
         <div className="wrap dest__head">
           <SectionTitle id="dest-title" light={t('titleLight')} bold={t('titleBold')} />
           <p className="t-lead text-fg-muted">{t('lead')}</p>
         </div>
-        <div className="dest__viewport" data-dest-viewport>
-          <ul className="dest__track" data-dest-track>
-            {destinations.map((d) => {
-              const count = unitsIn(d.slug).length;
-              return (
-                <li key={d.slug} className="dest__card">
-                  <Link href={`/destinations/${d.slug}`} className="dest__link">
-                    <span className="arch dest__photo">
-                      <Photo slot={d.photo} locale={locale} sizes="(max-width: 768px) 110vw, 41vw" />
-                    </span>
-                    <span className="dest__name">{d.name[locale]}</span>
-                    <span className="dest__count tabular">{td('count', { count, countText: formatNumber(locale, count) })}</span>
-                    <span className="dest__intro">{d.intro[locale]}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </div>
-    </section>
+      }
+    />
   );
 }

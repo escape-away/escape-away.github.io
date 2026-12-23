@@ -50,7 +50,7 @@ export type Unit = {
 };
 
 export type Rate = { day: string; egpPerUsd: number };
-export type Labels = { types: Record<string, Words>; amenities: Record<string, Words>; compounds: Record<string, Words> };
+export type Labels = Record<'areas' | 'types' | 'amenities' | 'compounds', Record<string, Words>>;
 export type HomesData = {
   generatedAt: string;
   rate: Rate | null;
@@ -103,7 +103,7 @@ function unit(v: Record<string, unknown>, areas: readonly string[], labels: Labe
   if (typeof v.code !== 'string' || !CODE.test(v.code) || typeof v.slug !== 'string' || !SLUG.test(v.slug)) return null;
   if (!name || !description || !amenities || !collections || !Array.isArray(v.photos)) return null;
   // An area without a page and a guide here has nowhere to go: the builder adds both sides together.
-  if (typeof v.area !== 'string' || !areas.includes(v.area)) return null;
+  if (typeof v.area !== 'string' || !areas.includes(v.area) || !Object.hasOwn(labels.areas, v.area)) return null;
   if (typeof v.type !== 'string' || !Object.hasOwn(labels.types, v.type)) return null;
   if (typeof v.compound !== 'string' || !Object.hasOwn(labels.compounds, v.compound)) return null;
   if (!isWhole(v.bedrooms, 0) || !isWhole(v.beds, 0) || !isWhole(v.guests, 0)) return null;
@@ -148,7 +148,12 @@ export function parseHomes(raw: unknown, areas: readonly string[], maxHomes: num
   if (!isRecord(raw) || typeof raw.generatedAt !== 'string' || !STAMP.test(raw.generatedAt)) return null;
   if (!Number.isFinite(Date.parse(raw.generatedAt))) return null;
   if (!isRecord(raw.lists) || !Array.isArray(raw.homes) || raw.homes.length > maxHomes) return null;
-  const labels: Labels = { types: names(raw.lists.types), amenities: names(raw.lists.amenities), compounds: names(raw.lists.compounds) };
+  const labels: Labels = {
+    areas: names(raw.lists.areas),
+    types: names(raw.lists.types),
+    amenities: names(raw.lists.amenities),
+    compounds: names(raw.lists.compounds),
+  };
   const units: Unit[] = [];
   const unreadable: string[] = [];
   const slugs = new Set<string>();
@@ -184,9 +189,24 @@ export function readHomes(bytes: Uint8Array | null, areas: readonly string[], ma
   }
 }
 
-/** The list a page draws: the live one unless it is older than the copy the page was built with (a feed that stopped). */
+/**
+ * The list a page draws: the live one unless it is older than the copy the page was built with (a feed that stopped). Its
+ * dollar rate is the newer of the two, so that prices are never without one.
+ */
 export function newerOf(built: HomesData, live: HomesData | null): HomesData {
-  return live && live.generatedAt >= built.generatedAt ? live : built;
+  if (!live || live.generatedAt < built.generatedAt) return built;
+  const rate = built.rate ? rateOf(live.rate, built.rate) : live.rate;
+  return rate === live.rate ? live : { ...live, rate };
+}
+
+/** How many homes each area and each collection has. */
+export function countHomes(units: Unit[]): { areas: Record<string, number>; collections: Record<string, number> } {
+  const counts = { areas: {} as Record<string, number>, collections: {} as Record<string, number> };
+  for (const u of units) {
+    counts.areas[u.destination] = (counts.areas[u.destination] ?? 0) + 1;
+    for (const c of u.collections) counts.collections[c] = (counts.collections[c] ?? 0) + 1;
+  }
+  return counts;
 }
 
 /**

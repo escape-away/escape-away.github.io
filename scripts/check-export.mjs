@@ -6,22 +6,28 @@
  * a title and a description of its own at a length search results show, one h1, structured data that
  * parses and says what the page is (the company and its Katameya office on the home page, the office
  * on the contact page, each destination guide with its date), the footer's name, address and phone
- * matching the structured data, a share image that exists, noindex only on a NEXT_PUBLIC_NOINDEX=true build, every
- * pre-resized photo the pages rely on, and destination guides that don't read alike.
+ * matching the structured data, a share image that exists (a home's is on the booking system's feed site), noindex only on
+ * a NEXT_PUBLIC_NOINDEX=true build and on the page of an area without a home, which nothing lists, every pre-resized
+ * photo the pages rely on, and destination guides that don't read alike. The homes are the build's own copy of the
+ * booking system's list (data/homes.json); staff's words are made to fit before they get here (homes-list.ts).
  * Exits 1 on any problem.
  */
 import { access, readdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { destinationSlugs } from '../src/lib/destination-slugs.ts';
+import { parseHomes } from '../src/lib/homes-list.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'out');
 const readJson = async (p) => JSON.parse(await readFile(join(root, p), 'utf8'));
 const exists = (p) => access(p).then(() => true, () => false);
 
-const units = (await readJson('data/units.json')).units.map((u) => u.slug);
-// Hidden destinations have no page until they have homes to show.
-const destinations = (await readJson('data/destinations.json')).destinations.filter((d) => !d.hidden).map((d) => d.slug);
+const homes = parseHomes(await readJson('data/homes.json'), destinationSlugs, Infinity);
+const units = homes.units.map((u) => u.slug);
+const destinations = (await readJson('data/destinations.json')).destinations.map((d) => d.slug);
+/** Areas without a home: their pages are built, but listed nowhere and kept from search engines. */
+const unlisted = new Set(destinations.filter((d) => !homes.units.some((u) => u.destination === d)).map((d) => `destinations/${d}`));
 const generated = await readJson('src/generated/images.json').catch(() => ({}));
 const noindex = process.env.NEXT_PUBLIC_NOINDEX === 'true';
 
@@ -77,7 +83,7 @@ function structuredData(rel, html) {
   }
   return nodes;
 }
-const destinationData = (await readJson('data/destinations.json')).destinations.filter((d) => !d.hidden);
+const destinationData = (await readJson('data/destinations.json')).destinations;
 /** Filled from the home page's Organization, then checked against every page's footer. */
 const nap = {};
 const pageTexts = new Map();
@@ -127,7 +133,7 @@ for (const locale of ['en', 'ar']) {
     for (const lang of Object.keys(alternates)) {
       if (!(lang in expectedLinks)) problems.push(`${rel}: unexpected hreflang="${lang}"`);
     }
-    pageLinks.set(canonical, alternates);
+    if (!unlisted.has(path)) pageLinks.set(canonical, alternates);
 
     const og = html.match(/<meta property="og:locale" content="([^"]+)"/i)?.[1];
     const ogAlt = html.match(/<meta property="og:locale:alternate" content="([^"]+)"/i)?.[1];
@@ -136,7 +142,8 @@ for (const locale of ['en', 'ar']) {
 
     const robots = html.match(/<meta[^>]*name="robots"[^>]*>/i)?.[0] ?? '';
     if (noindex && !/noindex/i.test(robots)) problems.push(`${rel}: missing noindex on a noindex build`);
-    if (!noindex && /noindex/i.test(robots)) problems.push(`${rel}: still noindex on the live site`);
+    if (!noindex && !unlisted.has(path) && /noindex/i.test(robots)) problems.push(`${rel}: still noindex on the live site`);
+    if (unlisted.has(path) && !/noindex/i.test(robots)) problems.push(`${rel}: an area without a home should be noindex`);
 
     const title = decode(html.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim() ?? '');
     if (!title) problems.push(`${rel}: no <title>`);
@@ -197,8 +204,10 @@ for (const locale of ['en', 'ar']) {
     // The picture a shared link shows, and that it was exported.
     if (!['terms', 'privacy', 'cancellation'].includes(path)) {
       const shareImage = html.match(/<meta property="og:image" content="([^"]+)"/i)?.[1];
-      if (!shareImage) problems.push(`${rel}: no og:image for shared links`);
-      else if (!(await exists(join(out, decodeURIComponent(new URL(shareImage).pathname))))) {
+      const onFeed = /^(?:stays|destinations)\//.test(path) && /\/[a-z2-7]{26}\/og\.jpg$/.test(shareImage ?? '');
+      if (!shareImage) {
+        if (!unlisted.has(path)) problems.push(`${rel}: no og:image for shared links`);
+      } else if (!onFeed && !(await exists(join(out, decodeURIComponent(new URL(shareImage).pathname))))) {
         problems.push(`${rel}: og:image ${shareImage} is not in the export`);
       }
     }
@@ -311,7 +320,7 @@ for (const rel of htmlFiles) {
   }
   const pictures = html.match(/<picture\b[\s\S]*?<\/picture>/g) ?? [];
   for (const picture of pictures) {
-    if (!/<source type="image\/avif"/.test(picture)) problems.push(`${rel}: a photo has no AVIF source`);
+    if (/\/img\//.test(picture) && !/<source type="image\/avif"/.test(picture)) problems.push(`${rel}: a photo has no AVIF source`);
   }
   if (/<img\b(?![^>]*\bsrc="data:)[^>]*\bsrc="\/img\//.test(html.replace(/<picture\b[\s\S]*?<\/picture>/g, ''))) {
     problems.push(`${rel}: a photo is outside <picture>, so it has no AVIF`);

@@ -1,17 +1,25 @@
 'use client';
 
-import { Children, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
+import { amenities as amenityLabels } from '@/lib/amenities';
 import { allShownFree, fileIsFresh, showOnDates, stayState } from '@/lib/availability';
-import { matches, whereKind, type ExplorerItem, type FilterOptions, type Option } from '@/lib/explorer';
+import type { AreaInfo } from '@/lib/destinations';
+import { filterAmenities, matches, priceSteps, whereKind, type FilterOptions } from '@/lib/explorer';
 import { onMapViewRequest } from '@/lib/explorer-view';
 import { formatNumber } from '@/lib/format';
+import type { HomesData, Unit } from '@/lib/homes-list';
 import { normalize } from '@/lib/normalize';
+import type { StaysWords } from '@/lib/pricing';
 import { useSaved } from '@/lib/saved';
 import { clearFilters, clearSearch, filterCount, scrollToElement, searchQuery, setSearch, useSearch, type SearchState } from '@/lib/search-state';
 import { whatsappLink } from '@/lib/site';
+import { unitTypes } from '@/lib/unit-types';
 import { calendarFor, useAvailability } from '@/lib/use-availability';
+import { useHomes } from '@/lib/use-homes';
+import { UnitCard } from '../unit-card';
+import { explorerItems, knownSlugs } from './explorer-items';
 import { FilterSheet } from './filter-sheet';
 import { CloseIcon, HeartIcon, ListIcon, MapIcon } from './icons';
 import { StaysMap } from './stays-map';
@@ -25,18 +33,21 @@ const PAGE = 8;
  * between an instant tap and a laggy one).
  */
 const CardSlot = memo(function CardSlot({
-  slug,
+  unit,
+  data,
+  fresh,
   visible,
   lit,
   onHover,
-  children,
 }: {
-  slug: string;
+  unit: Unit;
+  data: HomesData;
+  fresh: boolean;
   visible: boolean;
   lit: boolean;
   onHover: Dispatch<SetStateAction<string | null>>;
-  children: ReactNode;
 }) {
+  const { slug } = unit;
   return (
     <div
       className="explorer__card"
@@ -47,28 +58,29 @@ const CardSlot = memo(function CardSlot({
       onFocus={() => onHover(slug)}
       onBlur={() => onHover(null)}
     >
-      {children}
+      <UnitCard
+        unit={unit}
+        data={data}
+        fresh={fresh}
+        sizes="(max-width: 40rem) 100vw, (max-width: 64rem) 50vw, (max-width: 80rem) 27vw, 340px"
+      />
     </div>
   );
 });
 
-export type Area = Option & { center: [number, number]; zoom: number };
-
 type Props = {
-  items: ExplorerItem[];
-  /** The five destinations, for the area chips, with the map view of each. */
-  areas: Area[];
-  /** Compound names in the page's language, keyed by the English name the units use. */
-  compounds: Record<string, string>;
-  options: FilterOptions;
-  /** The server-rendered cards, one per item and in the same order. */
-  children: ReactNode;
+  /** The homes this page was built with, shown until the live list is in, or if it can't be read. */
+  built: HomesData;
+  /** Every area, for the chips of those with homes and the map's view of each. */
+  areas: AreaInfo[];
 };
 
 /**
  * The stays explorer: the search's result as a list and a map that always show the same stays, the
- * five areas one tap away, and the filters. Each card and its pin light up together. On phones one
+ * areas with homes one tap away, and the filters. Each card and its pin light up together. On phones one
  * floating button switches between the list and the map; a search from the hero lands on the map.
+ *
+ * The homes are the booking system's (useHomes): a home published a minute ago is here, and one taken off isn't.
  *
  * Once the booking system's free dates arrive (useAvailability) and can be trusted, the search's dates
  * hide the stays whose calendars show them taken. Stays on request still show, and the team confirms
@@ -76,7 +88,7 @@ type Props = {
  * count say so. Where the free dates can't be trusted, the dates hide nothing, as before, with a line
  * that says so.
  */
-export function StaysExplorer({ items, areas, compounds, options, children }: Props) {
+export function StaysExplorer({ built, areas: allAreas }: Props) {
   const t = useTranslations('explorer');
   const ts = useTranslations('staysSection');
   const tSearch = useTranslations('search');
@@ -84,6 +96,29 @@ export function StaysExplorer({ items, areas, compounds, options, children }: Pr
   const locale = useLocale() as Locale;
   const s = useSearch();
   const tSaved = useTranslations('saved');
+  const tStays = useTranslations('stays');
+
+  const data = useHomes(built);
+  const { units, labels } = data;
+  const known = useMemo(() => knownSlugs(built), [built]);
+  const items = useMemo(() => explorerItems(data, allAreas, known, locale, tStays as StaysWords), [data, allAreas, known, locale, tStays]);
+  const areas = useMemo(
+    () => allAreas.filter((a) => units.some((u) => u.destination === a.slug)).map((a) => ({ value: a.slug, label: a.name[locale], center: a.center, zoom: a.zoom })),
+    [allAreas, units, locale],
+  );
+  // Filters offer only what the stays have, so no choice leads nowhere. An amenity only one stay has
+  // (a private pool, a sea view) is no filter at all: it appears once two stays or more have it.
+  const options = useMemo<FilterOptions>(
+    () => ({
+      types: unitTypes.filter((type) => units.some((u) => u.type === type)).map((value) => ({ value, label: labels.types[value][locale] })),
+      bedrooms: [1, 2, 3, 4].filter((n) => units.some((u) => u.bedrooms >= n)),
+      amenities: filterAmenities
+        .filter((a) => units.filter((u) => u.amenities.includes(a)).length >= 2)
+        .map((value) => ({ value, label: (labels.amenities[value] ?? amenityLabels[value])[locale] })),
+      prices: priceSteps(items.flatMap((i) => (i.priceUsd ? [i.priceUsd] : []))),
+    }),
+    [units, labels, items, locale],
+  );
 
   // Saved stays, kept on this device. The chip shows only those; the list it shows is fixed when it
   // is turned on, so un-hearting a stay there doesn't pull the card (and the focus) out from under you.
@@ -114,7 +149,7 @@ export function StaysExplorer({ items, areas, compounds, options, children }: Pr
     [datesOn, items, availability, s.checkin, s.checkout],
   );
 
-  const kind = whereKind(s.where, areas.map((a) => a.value), Object.keys(compounds));
+  const kind = whereKind(s.where, areas.map((a) => a.value), Object.keys(labels.compounds));
   const query = normalize(s.where);
   // The stays that fit the search without its dates (place, collection, party, filters) and the saved
   // chip; then those of them the dates leave shown.
@@ -207,12 +242,10 @@ export function StaysExplorer({ items, areas, compounds, options, children }: Pr
     grid.current.querySelectorAll<HTMLElement>('.explorer__card:not([hidden]) a')[from]?.focus();
   }, [limit]);
 
-  // Keyed once per render of the server's cards, so each slot keeps the same card element.
-  const cards = useMemo(() => Children.toArray(children), [children]);
   let shown = 0;
 
   const whereChip =
-    kind === 'compound' ? compounds[s.where] ?? s.where : kind === 'text' ? `“${s.where}”` : null;
+    kind === 'compound' ? labels.compounds[s.where][locale] : kind === 'text' ? `“${s.where}”` : null;
 
   // What the empty list and the empty map say. Filters that leave stays the dates then hide aren't to blame.
   const emptyTitle = savedView
@@ -316,16 +349,12 @@ export function StaysExplorer({ items, areas, compounds, options, children }: Pr
       <div ref={body} className="explorer__body">
         <div className="explorer__list" id="explorer-list">
           <div ref={grid} className="explorer__grid">
-            {cards.map((card, i) => {
-              const item = items[i];
-              if (!item) return null;
+            {items.map((item, i) => {
               const position = fits[i] ? shown++ : -1;
               const visible = position >= 0 && position < limit;
               const lit = item.slug === mapHover || item.slug === selected;
               return (
-                <CardSlot key={item.slug} slug={item.slug} visible={visible} lit={lit} onHover={setListHover}>
-                  {card}
-                </CardSlot>
+                <CardSlot key={item.slug} unit={units[i]} data={data} fresh={item.fresh} visible={visible} lit={lit} onHover={setListHover} />
               );
             })}
           </div>

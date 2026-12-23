@@ -39,9 +39,10 @@ for (const group of same) {
 }
 
 // ---------- Place search, built from the data the way src/lib/search-options.ts builds it ----------
-// The search offers only the destinations the site shows; hidden ones wait until they have homes.
-const destinations = read('data/destinations.json').destinations.filter((d) => !d.hidden);
+// The search offers only the destinations with a home. The homes are today's 21 as the site first had them
+// (data/units.json), not the build's copy of the live list: a home taken off the site must not fail these checks.
 const { units } = read('data/units.json');
+const destinations = read('data/destinations.json').destinations.filter((d) => units.some((u) => u.destination === d.slug));
 const { compounds } = read('data/compounds.json');
 const options = destinations.map((d) => ({ id: d.slug, keys: normalize([d.name.en, d.name.ar, ...d.aliases].join(' ')) }));
 const seen = new Set();

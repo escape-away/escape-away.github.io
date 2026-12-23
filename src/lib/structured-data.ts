@@ -1,12 +1,13 @@
 import type { Locale } from '@/i18n/routing';
 import { routing } from '@/i18n/routing';
-import { amenities } from './amenities';
 import { destinations, type Destination } from './destinations';
-import { formatMoney, usd } from './pricing';
+import { formatUsd } from './format';
+import { photoFile, type HomePhoto } from './homes-list';
+import { priceUsd } from './pricing';
 import { ratingOf, type Review } from './reviews';
 import { localePath } from './seo';
 import { site } from './site';
-import type { Unit } from './units';
+import { homes, type Unit } from './units';
 
 const absolute = (locale: Locale, path: string) => `${site.url}${localePath(locale, path)}`;
 
@@ -17,9 +18,6 @@ const LOGO = `${site.url}/brand/ea-mark.png`;
 
 /** How other nodes point to the company; the full node is on the home and contact pages. */
 const organizationRef = { '@type': 'Organization', '@id': ORG_ID, name: site.legalName, url: `${site.url}/` };
-
-/** A published listing: real units always, sample ones only while the site is a noindex demo. */
-const publishable = (unit: Unit) => !unit.sample || site.noindex;
 
 function postalAddress(locale: Locale) {
   const a = site.office.address[locale];
@@ -139,10 +137,7 @@ export function contactStructuredData(locale: Locale, page: { title: string; des
   return { '@context': 'https://schema.org', '@graph': [contactPage, ...organizationNodes(locale, page.about)] };
 }
 
-/**
- * A destination page: the page and its date, the place it is about, the trail, and the stays it
- * lists (sample stays only while the site is a noindex demo, as on the listing pages).
- */
+/** A destination page: the page and its date, the place it is about, the trail, and the stays it lists. */
 export function destinationStructuredData({
   destination,
   locale,
@@ -155,7 +150,6 @@ export function destinationStructuredData({
   stays: Unit[];
 }) {
   const url = absolute(locale, `/destinations/${destination.slug}`);
-  const listed = stays.filter(publishable);
 
   const page: Record<string, unknown> = {
     '@type': 'CollectionPage',
@@ -171,7 +165,7 @@ export function destinationStructuredData({
     primaryImageOfPage: `${site.url}/img/${destination.photo}/1440.webp`,
     breadcrumb: { '@id': `${url}#breadcrumb` },
   };
-  if (listed.length) page.mainEntity = { '@id': `${url}#stays` };
+  if (stays.length) page.mainEntity = { '@id': `${url}#stays` };
 
   const place = {
     '@type': 'TouristDestination',
@@ -192,12 +186,12 @@ export function destinationStructuredData({
   };
 
   const graph: Record<string, unknown>[] = [page, place, breadcrumb];
-  if (listed.length) {
+  if (stays.length) {
     graph.push({
       '@type': 'ItemList',
       '@id': `${url}#stays`,
-      numberOfItems: listed.length,
-      itemListElement: listed.map((u, i) => ({
+      numberOfItems: stays.length,
+      itemListElement: stays.map((u, i) => ({
         '@type': 'ListItem',
         position: i + 1,
         url: absolute(locale, `/stays/${u.slug}`),
@@ -211,29 +205,25 @@ export function destinationStructuredData({
 /**
  * A listing page's JSON-LD: the home as a VacationRental holding one Accommodation, and the
  * breadcrumb trail. Only what the page itself shows goes in: the approximate pin (never an address),
- * a price range only once there is a starting price, and ratings only from real reviews of this home.
- * A sample listing gets none on an indexable site, so a stand-in never reaches search results.
+ * the price in dollars, and ratings only from real reviews of this home.
  */
 export function listingStructuredData({
   unit,
   locale,
   destination,
   compound,
-  photoSlots,
+  photos,
   reviews,
 }: {
   unit: Unit;
   locale: Locale;
   destination: string;
   compound: string;
-  photoSlots: string[];
+  photos: HomePhoto[];
   reviews: Review[];
 }) {
-  if (!publishable(unit)) return null;
-
   const url = absolute(locale, `/stays/${unit.slug}`);
   const rating = ratingOf(reviews);
-  const { lat, lng } = unit.pinApprox;
 
   const listing: Record<string, unknown> = {
     '@type': 'VacationRental',
@@ -242,7 +232,7 @@ export function listingStructuredData({
     description: unit.description[locale],
     url,
     identifier: unit.code,
-    image: photoSlots.map((slot) => `${site.url}/img/${slot}/1440.webp`),
+    image: photos.map((p) => photoFile(site.photosUrl, p, p.widths.includes(1440) ? 1440 : p.width)),
     brand: organizationRef,
     address: { '@type': 'PostalAddress', addressLocality: compound, addressRegion: destination, addressCountry: 'EG' },
     containsPlace: {
@@ -254,14 +244,15 @@ export function listingStructuredData({
       occupancy: { '@type': 'QuantitativeValue', value: unit.guests },
       amenityFeature: unit.amenities.map((key) => ({
         '@type': 'LocationFeatureSpecification',
-        name: amenities[key][locale],
+        name: homes.labels.amenities[key][locale],
         value: true,
       })),
     },
   };
   // Approximate on purpose: the same area the page's map shows.
-  if (lat != null && lng != null) listing.geo = { '@type': 'GeoCoordinates', latitude: lat, longitude: lng };
-  if (unit.fromPriceUsd) listing.priceRange = formatMoney(locale, usd(unit.fromPriceUsd));
+  if (unit.point) listing.geo = { '@type': 'GeoCoordinates', latitude: unit.point.lat, longitude: unit.point.lng };
+  const usd = priceUsd(unit.price, homes.rate);
+  if (usd) listing.priceRange = formatUsd(locale, usd);
   if (rating) {
     listing.aggregateRating = { '@type': 'AggregateRating', ratingValue: rating.value, ratingCount: rating.count, bestRating: 5, worstRating: 1 };
     listing.review = reviews
