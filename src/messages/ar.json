@@ -335,6 +335,11 @@
     "whatsappText": "أهلاً Escape\u00a0Away، عندي استفسار عن {name} ({code}). هل المكان متاح؟"
   },
   "listing": {
+    "size": "{countText} م²",
+    "minNights": "{count, plural, one {ليلة واحدة على الأقل} two {ليلتان على الأقل} few {# ليالٍ على الأقل} other {# ليلة على الأقل}}",
+    "goneTitle": "هذه الوحدة لم تعد متاحة",
+    "goneText": "«{name}» غير متاحة للحجز معنا الآن. إليك إقامات أخرى قد تعجبك.",
+    "goneCta": "شاهد كل الإقامات",
     "metaTail": "احجزها مباشرةً مع Escape Away، ودعم على مدار الساعة.",
     "breadcrumb": "مسار التصفح",
     "photosOf": "صور {name}",

@@ -1,8 +1,11 @@
-import { getTranslations } from 'next-intl/server';
+import { useLocale, useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
 import { calendarFormat, fromISO } from '@/lib/dates';
 import { formatNumber, intlLocale } from '@/lib/format';
-import { companyReviews, ratingOf, reviewsOf, type Review } from '@/lib/reviews';
+import type { Review } from '@/lib/reviews';
+
+/** What the build knows of a home's reviews (data/reviews.json), and a few of Escape Away itself. */
+export type ListingReviewData = { own: Review[]; rating: { value: number; count: number } | null; company: Review[] };
 
 function Quote({ review, locale, by }: { review: Review; locale: Locale; by: string }) {
   const when = review.date
@@ -27,13 +30,12 @@ function Quote({ review, locale, by }: { review: Review; locale: Locale; by: str
  * there are any. Until then the page says so, and shows what guests have said about Escape Away,
  * labelled as that and never as a review of this home.
  */
-export async function ListingReviews({ code, locale, titleId }: { code: string; locale: Locale; titleId: string }) {
-  const t = await getTranslations({ locale, namespace: 'listing' });
-  const tt = await getTranslations({ locale, namespace: 'trust' });
-  const own = reviewsOf(code);
+export function ListingReviews({ own, rating, company, titleId }: ListingReviewData & { titleId: string }) {
+  const t = useTranslations('listing');
+  const tt = useTranslations('trust');
+  const locale = useLocale() as Locale;
 
   if (own.length) {
-    const rating = ratingOf(own);
     return (
       <>
         <h2 id={titleId} className="listing__h2">
@@ -59,8 +61,6 @@ export async function ListingReviews({ code, locale, titleId }: { code: string; 
     );
   }
 
-  // A few of what guests say about Escape Away, never a wall of them.
-  const company = companyReviews().slice(0, 4);
   return (
     <>
       <h2 id={titleId} className="listing__h2">

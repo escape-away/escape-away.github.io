@@ -335,6 +335,11 @@
     "whatsappText": "Hello Escape Away, I’m interested in {name} ({code}). Is it free?"
   },
   "listing": {
+    "size": "{countText} m²",
+    "minNights": "{count, plural, one {At least # night} other {At least # nights}}",
+    "goneTitle": "This home is no longer available",
+    "goneText": "“{name}” isn’t taking bookings with us now. Here are other stays you may like.",
+    "goneCta": "See all stays",
     "metaTail": "Book it directly with Escape Away. Support around the clock.",
     "breadcrumb": "Breadcrumb",
     "photosOf": "Photos of {name}",

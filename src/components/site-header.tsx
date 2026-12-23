@@ -1,13 +1,13 @@
-import { getTranslations } from 'next-intl/server';
-import type { Locale } from '@/i18n/routing';
+import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { whatsappLink } from '@/lib/site';
 import { EaMark } from './ea-mark';
 import { LanguageSwitch } from './language-switch';
 import { MobileMenu } from './mobile-menu';
 
-export async function SiteHeader({ locale }: { locale: Locale }) {
-  const t = await getTranslations({ locale, namespace: 'nav' });
+/** The guest pages' header, in the page's language: drawn in the build, and in the browser on the page of a home newer than it. */
+export function SiteHeader() {
+  const t = useTranslations('nav');
   const items = [
     { key: 'stays', href: { pathname: '/', hash: 'stays' }, label: t('stays') },
     { key: 'destinations', href: { pathname: '/', hash: 'destinations' }, label: t('destinations') },

@@ -86,7 +86,11 @@ export function Gallery({ photos, name }: { photos: ExplorerPhoto[]; name: strin
       opener.current?.focus();
     };
     d.addEventListener('close', onClose);
-    return () => d.removeEventListener('close', onClose);
+    return () => {
+      d.removeEventListener('close', onClose);
+      // Taken away while open (the live homes list changed the page): it never closes, so the page scrolls again here.
+      if (d.open) lenis()?.start();
+    };
   }, []);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDialogElement>) => {

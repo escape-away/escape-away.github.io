@@ -1,19 +1,19 @@
-import { getTranslations } from 'next-intl/server';
+import { useLocale, useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
 import { Link } from '@/i18n/navigation';
-import { allDestinations } from '@/lib/destinations';
 import { site, whatsappLink } from '@/lib/site';
-import { builtCounts, homes } from '@/lib/units';
-import { AreaLinks } from './area-links';
+import { AreaLinks, type FooterAreas } from './area-links';
 import { EaMark } from './ea-mark';
 import { EmailText } from './email-text';
 import { LanguageSwitch } from './language-switch';
 
 const linkClass = 'link-underline inline-flex min-h-11 items-center no-underline';
 
-export async function SiteFooter({ locale }: { locale: Locale }) {
-  const t = await getTranslations({ locale, namespace: 'footer' });
-  const nav = await getTranslations({ locale, namespace: 'nav' });
+/** The guest pages' footer, in the page's language; drawn in the browser too, as the header is. */
+export function SiteFooter({ areas, asOf }: FooterAreas) {
+  const t = useTranslations('footer');
+  const nav = useTranslations('nav');
+  const locale = useLocale() as Locale;
   const address = site.office.address[locale];
 
   return (
@@ -31,11 +31,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
             {t('destinations')}
           </h2>
           <ul className="mt-3">
-            <AreaLinks
-              areas={allDestinations.map((d) => ({ slug: d.slug, name: d.name[locale], built: (builtCounts.areas[d.slug] ?? 0) > 0 }))}
-              asOf={homes.generatedAt}
-              className={linkClass}
-            />
+            <AreaLinks areas={areas} asOf={asOf} className={linkClass} />
           </ul>
         </nav>
 

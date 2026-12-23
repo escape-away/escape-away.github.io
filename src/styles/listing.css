@@ -565,3 +565,6 @@
     .gallery__open img { transition: none; }
   }
 }
+
+/* "Page not found" waits unseen while a home's address is looked up in the live homes list (new-home.tsx). */
+html[data-stay] .not-found { visibility: hidden; }

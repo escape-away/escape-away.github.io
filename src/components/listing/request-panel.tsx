@@ -160,7 +160,11 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
       sheetOpener.current?.focus();
     };
     d.addEventListener('close', onClose);
-    return () => d.removeEventListener('close', onClose);
+    return () => {
+      d.removeEventListener('close', onClose);
+      // Taken away while open (the live homes list changed the page): it never closes, so the page scrolls again here.
+      if (d.open) lenis()?.start();
+    };
   }, []);
 
   // ---------- The request form ----------
