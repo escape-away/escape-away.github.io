@@ -232,7 +232,8 @@
     border-radius: var(--radius-card);
     background: var(--map-land);
   }
-  .map-canvas { inline-size: 100%; block-size: 100%; }
+  /* Its own layer: pins, raised or opened out, never cover the card, the buttons or the note over the map. */
+  .map-canvas { inline-size: 100%; block-size: 100%; isolation: isolate; }
 
   .map-state {
     position: absolute;
@@ -371,6 +372,10 @@
   }
   .map-pin:active,
   .map-cluster:active { transform: scale(var(--press-scale)); }
+
+  /* The lines from a cluster opened out around itself to its homes. */
+  .map-fan { display: block; overflow: visible; pointer-events: none; }
+  .map-fan line { stroke: var(--color-action); stroke-opacity: 0.45; stroke-width: 1.5; }
 
   /* ---------- Nothing matches: a card on the map that says so ---------- */
   .map-empty {

@@ -7,6 +7,7 @@ import Supercluster from 'supercluster';
 import type { Locale } from '@/i18n/routing';
 import type { ExplorerItem } from '@/lib/explorer';
 import { formatNumber } from '@/lib/format';
+import { fanOffsets, offsetPlace, PIN_ROOM } from '@/lib/map-fan';
 import { CarryLink } from '../carry-link';
 import { EaMark } from '../ea-mark';
 import { PriceLine } from '../price-line';
@@ -28,6 +29,8 @@ type Status = 'waiting' | 'loading' | 'ready' | 'error' | 'unsupported';
 type Live = { engine: Engine; map: EngineMap };
 type Leaf = { slug: string };
 type Spot = { item: ExplorerItem; lngLat: LngLat };
+/** A cluster opened out around itself: where it is, the zoom it was opened at, and its homes. */
+type Fan = { id: number; lngLat: LngLat; zoom: number; slugs: string[] };
 
 type Props = {
   /** The stays that match, in list order. */
@@ -61,29 +64,7 @@ const EGYPT: Bounds = [
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const duration = (ms: number) => (reduceMotion() ? 0 : ms);
 
-/** Stays that share a pin are spread around it, so each keeps its own marker. Pins are approximate anyway. */
-function spread(items: ExplorerItem[]): Spot[] {
-  const groups = new Map<string, ExplorerItem[]>();
-  for (const item of items) {
-    if (!item.lngLat) continue;
-    const key = item.lngLat.map((v) => v.toFixed(4)).join(',');
-    groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
-  const spots: Spot[] = [];
-  for (const group of groups.values()) {
-    group.forEach((item, i) => {
-      const [lng, lat] = item.lngLat!;
-      if (group.length === 1) {
-        spots.push({ item, lngLat: [lng, lat] });
-        return;
-      }
-      const angle = (2 * Math.PI * i) / group.length;
-      const r = 0.0018; // about 200 m
-      spots.push({ item, lngLat: [lng + (r * Math.cos(angle)) / Math.cos((lat * Math.PI) / 180), lat + r * Math.sin(angle)] });
-    });
-  }
-  return spots;
-}
+const spotsOf = (items: ExplorerItem[]): Spot[] => items.flatMap((item) => (item.lngLat ? [{ item, lngLat: item.lngLat }] : []));
 
 /** The box around the pins, opened up a little so one pin never zooms the map to the street. */
 function boundsOf(points: LngLat[]): Bounds | null {
@@ -150,10 +131,24 @@ function Marker({ live, lngLat, z, children }: { live: Live; lngLat: LngLat; z: 
   return createPortal(children, element);
 }
 
+/** A line from an opened cluster to each of its homes, so it's clear where they belong. */
+function FanLines({ live, fan, room }: { live: Live; fan: Fan; room: number }) {
+  return (
+    <Marker live={live} lngLat={fan.lngLat} z={3}>
+      <svg className="map-fan" width="1" height="1" aria-hidden="true">
+        {fanOffsets(fan.slugs.length, room).map(([x, y], i) => (
+          <line key={i} x1="0" y1="0" x2={x} y2={y} />
+        ))}
+      </svg>
+    </Marker>
+  );
+}
+
 /**
  * The explorer's map. It loads only when it is about to be seen, frames the stays that match, and
- * shows them as price pins, or as EA clusters where they crowd. Every stay on it is also in the list,
- * and the zoom buttons mean nothing on it needs dragging.
+ * shows them as price pins, or as EA clusters with their number where they crowd. A cluster opens as the
+ * map zooms in; one that no zoom can part (homes of one building) opens out around itself. Every stay
+ * on it is also in the list, and the zoom buttons mean nothing on it needs dragging.
  */
 export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHover, empty, fallback, fitZoom = FIT_ZOOM }: Props) {
   const t = useTranslations('explorer');
@@ -168,13 +163,15 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
   const [live, setLive] = useState<Live | null>(null);
   const [camera, setCamera] = useState<{ bbox: [number, number, number, number]; zoom: number } | null>(null);
 
-  const spots = useMemo(() => spread(items), [items]);
+  const [fan, setFan] = useState<Fan | null>(null);
+
+  const spots = useMemo(() => spotsOf(items), [items]);
   const bySlug = useMemo(() => new Map(items.map((i) => [i.slug, i])), [items]);
 
   // The latest props, read by map events without re-creating the map.
-  const latest = useRef({ spots, fitKey, area, onSelect, fitZoom });
+  const latest = useRef({ spots, fanned: [] as Spot[], fitKey, area, onSelect, fitZoom });
   useEffect(() => {
-    latest.current = { spots, fitKey, area, onSelect, fitZoom };
+    latest.current = { spots, fanned, fitKey, area, onSelect, fitZoom };
   });
 
   // 1. Start once the map is about to be seen (on phones it may be the list's turn, so it waits).
@@ -267,6 +264,8 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
     if (!live) return;
     const { map } = live;
     const update = () => {
+      // Pins opened out are placed for one zoom; another parts or gathers the clusters anew.
+      setFan((open) => (open && Math.abs(open.zoom - map.getZoom()) < 0.01 ? open : null));
       const b = map.getBounds();
       const [w, s, e, n] = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
       const dx = (e - w) * 0.3;
@@ -282,6 +281,7 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
       const target = e.originalEvent?.target;
       if (target instanceof Element && target.closest('.map-marker')) return;
       latest.current.onSelect(null);
+      setFan(null);
     };
     map.on('click', onClick);
     return () => {
@@ -309,7 +309,8 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
 
   const index = useMemo(
     () =>
-      new Supercluster<Leaf>({ radius: 64, maxZoom: 14 }).load(
+      // Up to the map's closest zoom, so that pins never pile up on each other.
+      new Supercluster<Leaf>({ radius: 64, maxZoom: MAX_ZOOM }).load(
         spots.map(({ item, lngLat }) => ({
           type: 'Feature' as const,
           geometry: { type: 'Point' as const, coordinates: lngLat },
@@ -319,7 +320,20 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
     [spots],
   );
 
+  // Another search, or the live list: the clusters are other ones.
+  useEffect(() => setFan(null), [index]);
+
   const features = useMemo(() => (camera ? index.getClusters(camera.bbox, camera.zoom) : []), [index, camera]);
+
+  /** The opened cluster's homes, each at its place around it. */
+  const fanned = useMemo<Spot[]>(() => {
+    if (!fan) return [];
+    const places = fanOffsets(fan.slugs.length, PIN_ROOM[locale]);
+    return fan.slugs.flatMap((slug, i) => {
+      const item = bySlug.get(slug);
+      return item ? [{ item, lngLat: offsetPlace(fan.lngLat, places[i], fan.zoom) }] : [];
+    });
+  }, [fan, bySlug, locale]);
 
   // The cluster holding the stay that is hovered in the list or selected, raised with it.
   const raisedCluster = useMemo(() => {
@@ -354,6 +368,15 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
     if (target) requestAnimationFrame(() => target.isConnected && target.focus());
   }, [features]);
 
+  // After a cluster opens out from the keyboard, focus moves to the first of its homes.
+  const focusFan = useRef(false);
+  useEffect(() => {
+    if (!fan || !focusFan.current) return;
+    focusFan.current = false;
+    const el = host.current;
+    requestAnimationFrame(() => el?.querySelector<HTMLElement>(`[data-slug="${CSS.escape(fan.slugs[0])}"]`)?.focus());
+  }, [fan]);
+
   // A chosen pin stays in view above its card.
   const focusPreview = useRef(false);
   useEffect(() => {
@@ -363,7 +386,7 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
       focusPreview.current = false;
       preview.current?.querySelector<HTMLElement>('a')?.focus();
     }
-    const spot = latest.current.spots.find((s) => s.item.slug === selected);
+    const spot = latest.current.fanned.find((s) => s.item.slug === selected) ?? latest.current.spots.find((s) => s.item.slug === selected);
     if (!spot) return;
     const { x, y } = live.map.project(spot.lngLat);
     const w = el.clientWidth;
@@ -375,10 +398,21 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
 
   const openCluster = (id: number, lngLat: LngLat, fromKeyboard: boolean) => {
     if (!live) return;
-    if (fromKeyboard) focusNear.current = lngLat;
     // The card of an earlier pick would cover the pins the cluster splits into.
     if (selected) onSelect(null);
-    const zoom = Math.min(index.getClusterExpansionZoom(id), MAX_ZOOM);
+    if (fan?.id === id) {
+      setFan(null);
+      return;
+    }
+    const zoom = index.getClusterExpansionZoom(id);
+    if (zoom > MAX_ZOOM) {
+      // No zoom parts these: they open out around it, where it is, moved to the middle for room.
+      focusFan.current = fromKeyboard;
+      setFan({ id, lngLat, zoom: live.map.getZoom(), slugs: index.getLeaves(id, Infinity).map((leaf) => leaf.properties.slug) });
+      live.map.easeTo({ center: lngLat, duration: duration(400) });
+      return;
+    }
+    if (fromKeyboard) focusNear.current = lngLat;
     live.map.easeTo({ center: lngLat, zoom, duration: duration(600) });
   };
 
@@ -389,7 +423,14 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Escape' || !selected) return;
+    if (e.key !== 'Escape') return;
+    if (!selected) {
+      if (!fan) return;
+      e.stopPropagation();
+      setFan(null);
+      host.current?.querySelector<HTMLElement>(`[data-key="c:${fan.id}"]`)?.focus();
+      return;
+    }
     e.stopPropagation();
     const pin = host.current?.querySelector<HTMLElement>(`[data-slug="${CSS.escape(selected)}"]`);
     onSelect(null);
@@ -400,6 +441,33 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
   const atMin = live ? zoom <= live.map.getMinZoom() + 0.01 : true;
   const atMax = live ? zoom >= live.map.getMaxZoom() - 0.01 : true;
   const chosen = selected ? bySlug.get(selected) ?? null : null;
+
+  /** A home's price pin; the homes of an opened cluster stand above the rest (`lift`). */
+  const pin = ({ item, lngLat }: Spot, lift: number) => {
+    const isChosen = item.slug === selected;
+    const raised = isChosen || item.slug === linked;
+    return (
+      <Marker key={`u${item.slug}`} live={live!} lngLat={lngLat} z={(isChosen ? 5 : raised ? 4 : 2) + lift}>
+        <button
+          type="button"
+          className="map-pin tabular"
+          data-key={`u:${item.slug}`}
+          data-slug={item.slug}
+          data-raised={raised || undefined}
+          aria-pressed={isChosen}
+          aria-controls={isChosen ? previewId : undefined}
+          aria-label={`${item.pin}${locale === 'ar' ? '، ' : ', '}${item.name}`}
+          onClick={(e) => choose(item.slug, e.detail === 0)}
+          onPointerEnter={(e) => e.pointerType === 'mouse' && onHover(item.slug)}
+          onPointerLeave={(e) => e.pointerType === 'mouse' && onHover(null)}
+          onFocus={() => onHover(item.slug)}
+          onBlur={() => onHover(null)}
+        >
+          {item.pin}
+        </button>
+      </Marker>
+    );
+  };
 
   return (
     <div className="map-frame" data-status={status} onKeyDown={onKeyDown}>
@@ -481,6 +549,7 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
                     className="map-cluster"
                     data-key={`c:${id}`}
                     data-raised={raised || undefined}
+                    aria-expanded={index.getClusterExpansionZoom(id) > MAX_ZOOM ? fan?.id === id : undefined}
                     data-size={n >= 50 ? 'l' : n >= 10 ? 'm' : undefined}
                     aria-label={t('cluster', { count: n, countText: formatNumber(locale, n) })}
                     onClick={(e) => openCluster(id, [lng, lat], e.detail === 0)}
@@ -492,31 +561,11 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
               );
             }
             const item = bySlug.get(p.slug!);
-            if (!item) return null;
-            const isChosen = item.slug === selected;
-            const raised = isChosen || item.slug === linked;
-            return (
-              <Marker key={`u${item.slug}`} live={live} lngLat={[lng, lat]} z={isChosen ? 5 : raised ? 4 : 2}>
-                <button
-                  type="button"
-                  className="map-pin tabular"
-                  data-key={`u:${item.slug}`}
-                  data-slug={item.slug}
-                  data-raised={raised || undefined}
-                  aria-pressed={isChosen}
-                  aria-controls={isChosen ? previewId : undefined}
-                  aria-label={`${item.pin}${locale === 'ar' ? '، ' : ', '}${item.name}`}
-                  onClick={(e) => choose(item.slug, e.detail === 0)}
-                  onPointerEnter={(e) => e.pointerType === 'mouse' && onHover(item.slug)}
-                  onPointerLeave={(e) => e.pointerType === 'mouse' && onHover(null)}
-                  onFocus={() => onHover(item.slug)}
-                  onBlur={() => onHover(null)}
-                >
-                  {item.pin}
-                </button>
-              </Marker>
-            );
+            return item ? pin({ item, lngLat: [lng, lat] }, 0) : null;
           })}
+
+          {fan ? <FanLines live={live} fan={fan} room={PIN_ROOM[locale]} /> : null}
+          {fanned.map((spot) => pin(spot, 4))}
 
           {items.length === 0 && empty ? <div className="map-empty">{empty}</div> : null}
 

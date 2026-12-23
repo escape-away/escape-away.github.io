@@ -29,6 +29,7 @@ import {
   slimCopy,
   stayAddress,
 } from '../src/lib/homes-list.ts';
+import { PIN_ROOM, fanOffsets, offsetPlace } from '../src/lib/map-fan.ts';
 
 let passed = 0;
 const problems = [];
@@ -199,6 +200,24 @@ await check('photos\' addresses', () => {
   assert.equal(sharePicture('/p', { ...webp, format: 'jpeg' }), `/p/${webp.name}/og.jpg`);
 });
 
+await check('a cluster no zoom can part opens out: every home its own place, none over another or the cluster', () => {
+  // Measured in the browser: a pin of "$1,250" is 77 pixels wide in English and 109 in Arabic, and 34 high.
+  for (const [locale, wide] of [['en', 77], ['ar', 109]]) for (const n of [2, 3, 5, 6, 14, 60, 200]) {
+    const places = fanOffsets(n, PIN_ROOM[locale]);
+    assert.equal(places.length, n);
+    for (const [i, [x, y]] of places.entries()) {
+      assert.ok(Math.abs(x) >= wide / 2 + 30 || Math.abs(y) >= 17 + 30, `${n}: home ${i} is on the cluster`);
+      for (const [x2, y2] of places.slice(0, i)) assert.ok(Math.abs(x - x2) >= wide || Math.abs(y - y2) >= 34, `${n}: two homes overlap (${x},${y} ${x2},${y2})`);
+    }
+  }
+});
+
+await check('pixels become places at the map\'s zoom', () => {
+  assert.deepEqual(offsetPlace([31, 30], [0, 0], 16).map((v) => Number(v.toFixed(9))), [31, 30]);
+  const [lng, lat] = offsetPlace([31, 30], [512, -512], 10); // one tile east, one north
+  assert.ok(Math.abs(lng - 31 - 360 / 1024) < 1e-9 && lat > 30.29 && lat < 30.31);
+});
+
 // The build's fetch, against a server on this computer.
 const root = mkdtempSync(join(tmpdir(), 'homes-'));
 let answer = () => {};
@@ -283,4 +302,4 @@ if (problems.length) {
   console.error(`test-homes: ${problems.length} problem(s)\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`test-homes: ${passed} checks passed (reading the list, homes it can't read, the copy a page keeps, a home's own page, prices, words for search results, photos, the build's fetch).`);
+console.log(`test-homes: ${passed} checks passed (reading the list, homes it can't read, the copy a page keeps, a home's own page, prices, words for search results, photos, the map's opened clusters, the build's fetch).`);
