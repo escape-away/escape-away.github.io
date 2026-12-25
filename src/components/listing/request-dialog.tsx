@@ -7,6 +7,7 @@ import { Link } from '@/i18n/navigation';
 import { calendarFormat, fromISO, nightsBetween } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import { LIMITS, emailSuggestion, isEmail, newRef, normalizePhone, pageAddress, sendForm, track, type SendResult } from '@/lib/forms';
+import { shortStay } from '@/lib/homes-list';
 import { lenis } from '@/lib/search-state';
 import { site, whatsappLink } from '@/lib/site';
 import { CloseIcon } from '../explorer/icons';
@@ -20,6 +21,7 @@ type Props = {
   /** The home's name in the page's language. */
   home: string;
   capacity: number;
+  minNights: number | null;
   checkin: string;
   checkout: string;
   adults: number;
@@ -45,7 +47,7 @@ type Status = 'form' | 'sending' | SendResult;
  * "Continue on WhatsApp" opens a message that's already written. If the sheet can't be reached, the
  * WhatsApp message carries everything instead. A centred panel from laptops up, a sheet on phones.
  */
-export function RequestDialog({ ref, code, home, capacity, checkin, checkout, adults, children, infants, guestsText, messageStart, onChange }: Props) {
+export function RequestDialog({ ref, code, home, capacity, minNights, checkin, checkout, adults, children, infants, guestsText, messageStart, onChange }: Props) {
   const t = useTranslations('request');
   const tf = useTranslations('forms');
   const tl = useTranslations('listing');
@@ -263,6 +265,9 @@ export function RequestDialog({ ref, code, home, capacity, checkin, checkout, ad
               <p className="tabular">{party ? guestsText : t('noGuestsYet')}</p>
               {party > capacity ? (
                 <p className="request__warn">{tl('capacity', { count: capacity, countText: formatNumber(locale, capacity) })}</p>
+              ) : null}
+              {shortStay(nights, minNights) ? (
+                <p className="request__warn">{tl('tooShort', { count: minNights!, countText: formatNumber(locale, minNights!) })}</p>
               ) : null}
               {errors.guests ? (
                 <p id={`${id}-guests-error`} className="field__error">

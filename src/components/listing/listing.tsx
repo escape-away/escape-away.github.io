@@ -172,7 +172,7 @@ function Home({ unit, data, reviews }: { unit: Unit; data: HomesData; reviews: L
         </div>
 
         <aside className="listing__aside" aria-label={t('requestLabel')}>
-          <RequestPanel code={unit.code} name={unit.name[locale]} price={price} capacity={unit.guests} />
+          <RequestPanel code={unit.code} name={unit.name[locale]} price={price} capacity={unit.guests} minNights={unit.minNights} />
         </aside>
       </div>
     </article>

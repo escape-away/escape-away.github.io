@@ -271,11 +271,24 @@ export function nightPrice(price: Unit['price'], egpPerUsd: number): { usd: numb
   return { usd: usd > 0 ? usd : null, egp: Math.max(10, Math.round(price.night / 10) * 10) };
 }
 
-/** Text cut at a word to at most `max` characters, with an ellipsis. */
+/**
+ * Where to cut `text` so that at most `max` of its characters stay and none is halved: an emoji, a flag or a letter with
+ * its marks is several of JavaScript's characters. A browser without Intl.Segmenter still never halves an emoji's pair.
+ */
+function cutAt(text: string, max: number): number {
+  if (text.length <= max) return text.length;
+  if (typeof Intl.Segmenter === 'function') {
+    const at = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text.slice(0, max + 64)).containing(max)?.index;
+    if (at) return at;
+  }
+  return /[\ud800-\udbff]/.test(text[max - 1]) ? max - 1 : max;
+}
+
+/** Text cut at a word to at most `max` characters, with an ellipsis; never through the middle of a character. */
 export function cutText(text: string, max: number): string {
   const flat = text.replace(/\s+/g, ' ').trim();
   if (flat.length <= max) return flat;
-  const cut = flat.slice(0, max - 1);
+  const cut = flat.slice(0, cutAt(flat, max - 1));
   const space = cut.lastIndexOf(' ');
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,،:;·.-]+$/u, '')}…`;
 }
@@ -302,6 +315,9 @@ export function pageTitles(units: Unit[], locale: 'en' | 'ar'): Map<string, stri
   for (const title of titles) seen.set(title, (seen.get(title) ?? 0) + 1);
   return new Map(units.map((u, i) => [u.code, seen.get(titles[i])! > 1 ? `${cutText(u.name[locale], 40)} (${u.code})` : titles[i]]));
 }
+
+/** Whether a stay has fewer nights than its home usually takes. The guest may still ask: staff can agree to it. */
+export const shortStay = (nights: number, minNights: number | null): boolean => nights > 0 && minNights !== null && nights < minNights;
 
 /** A photo's file at one of its widths, and its picture for shared links. */
 export const photoFile = (origin: string, photo: HomePhoto, width: number) =>

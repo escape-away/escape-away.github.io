@@ -1,6 +1,7 @@
 import type { HomePhoto as Photo } from '@/lib/homes-list';
 import { photoFile, photoSrcSet } from '@/lib/homes-list';
 import { site } from '@/lib/site';
+import { EaMark } from './ea-mark';
 import { PhotoPreload } from './photo-preload';
 
 type Props = {
@@ -12,6 +13,15 @@ type Props = {
   eager?: boolean;
   className?: string;
 };
+
+/** In a home's photo's place when it has none this site can read: the brand's sand with its mark, never an empty hole. */
+export function NoPhoto() {
+  return (
+    <span aria-hidden="true" className="grid size-full place-items-center bg-sand text-fg-muted">
+      <EaMark />
+    </span>
+  );
+}
 
 /**
  * A home's photo, from the booking system's feed site, in the widths staff's upload made (WebP, or JPEG where their

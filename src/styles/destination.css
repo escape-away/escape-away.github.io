@@ -57,7 +57,7 @@
     .glance > div { grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr); align-items: baseline; }
   }
   .glance dt { font-size: var(--text-label); line-height: var(--leading-label); font-weight: var(--weight-ui); color: var(--color-ink-muted); }
-  .glance dd { margin: 0; text-wrap: pretty; }
+  .glance dd { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
   .area-note { font-size: var(--text-small); line-height: var(--leading-small); color: var(--color-ink-muted); max-inline-size: var(--measure); }
 
   /* ---------- The stays: the area on the map, then the same stays as cards ---------- */

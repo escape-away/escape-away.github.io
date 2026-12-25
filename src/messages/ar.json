@@ -336,7 +336,7 @@
   },
   "listing": {
     "size": "{countText} م²",
-    "minNights": "{count, plural, one {ليلة واحدة على الأقل} two {ليلتان على الأقل} few {# ليالٍ على الأقل} other {# ليلة على الأقل}}",
+    "minNights": "{count, plural, one {ليلة واحدة على الأقل} two {ليلتان على الأقل} few {{countText} ليالٍ على الأقل} other {{countText} ليلة على الأقل}}",
     "goneTitle": "هذه الوحدة لم تعد متاحة",
     "goneText": "«{name}» غير متاحة للحجز معنا الآن. إليك إقامات أخرى قد تعجبك.",
     "goneCta": "شاهد كل الإقامات",
@@ -374,6 +374,8 @@
     "noPayYet": "مش هتدفع دلوقتي. الفريق بيأكد التواريخ على واتساب، وبعدين يبعتلك رابط الدفع.",
     "capacity": "{count, plural, one {المكان ده يسع ضيف واحد.} two {المكان ده يسع ضيفين.} few {المكان ده يسع حتى {countText} ضيوف.} many {المكان ده يسع حتى {countText} ضيفًا.} other {المكان ده يسع حتى {countText} ضيف.}}",
     "capacityBar": "{count, plural, one {يسع ضيف واحد} two {يسع ضيفين} few {يسع حتى {countText} ضيوف} many {يسع حتى {countText} ضيفًا} other {يسع حتى {countText} ضيف}}",
+    "tooShort": "{count, plural, two {أقل مدة في المكان ده ليلتين في العادة.} few {أقل مدة في المكان ده {countText} ليالٍ في العادة.} other {أقل مدة في المكان ده {countText} ليلة في العادة.}} ممكن تبعت طلبك برضه، والفريق هيقولك على واتساب لو ينفع مدة أقصر.",
+    "tooShortBar": "{count, plural, two {في العادة ليلتين على الأقل} few {في العادة {countText} ليالٍ على الأقل} other {في العادة {countText} ليلة على الأقل}}",
     "requestHello": "أهلاً Escape\u00a0Away، ممكن أحجز {name} ({code})",
     "requestDates": "من {from} لحد {to} ({nights})",
     "requestGuests": "عدد الضيوف: {guests}",

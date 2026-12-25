@@ -153,7 +153,7 @@
     border-block-end: 1px solid var(--color-line);
     font-size: var(--text-small);
   }
-  .request-summary__home { font-size: var(--text-body); font-weight: var(--weight-ui); }
+  .request-summary__home { overflow-wrap: anywhere; font-size: var(--text-body); font-weight: var(--weight-ui); }
   .request-summary__code { font-size: var(--text-small); font-weight: var(--weight-text); color: var(--color-ink-muted); white-space: nowrap; }
   .request-summary__change { justify-self: start; }
   .request__promise { color: var(--color-ink); font-weight: var(--weight-ui); }

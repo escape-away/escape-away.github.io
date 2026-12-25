@@ -27,6 +27,14 @@
     /* The page's own name is the heading right below; on phones the trail stops before it. */
     .crumbs li[aria-current] { display: none; }
   }
+  /* Staff write these. A pasted link or one very long word breaks onto the next line, and never widens the page. */
+  .crumbs li,
+  .listing__title,
+  .listing__where > span,
+  .listing__facts li,
+  .listing__about,
+  .listing__text,
+  .listing__section .dots li { overflow-wrap: anywhere; min-inline-size: 0; }
   .listing__title {
     font-family: var(--font-display);
     font-variation-settings: var(--display-variation);
@@ -80,7 +88,7 @@
   @media (hover: hover) and (pointer: fine) {
     .gallery__open:hover img { scale: 1.03; }
   }
-  .gallery--empty { aspect-ratio: 16 / 9; }
+  .gallery--empty { inline-size: 100%; aspect-ratio: 16 / 9; max-block-size: 24rem; }
 
   /* Phones: one row to swipe, running to the page edges. */
   @media (max-width: 47.99rem) {

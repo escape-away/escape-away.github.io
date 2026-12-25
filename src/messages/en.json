@@ -374,6 +374,8 @@
     "noPayYet": "You won’t pay yet. The team confirms the dates on WhatsApp, then sends a payment link.",
     "capacity": "{count, plural, one {This home sleeps # guest.} other {This home sleeps up to # guests.}}",
     "capacityBar": "{count, plural, one {Sleeps # guest} other {Sleeps up to # guests}}",
+    "tooShort": "{count, plural, one {This home usually takes at least # night.} other {This home usually takes at least # nights.}} You can still ask, and the team tells you on WhatsApp if a shorter stay works.",
+    "tooShortBar": "{count, plural, one {Usually at least # night} other {Usually at least # nights}}",
     "requestHello": "Hello Escape Away, I’d like to book {name} ({code})",
     "requestDates": "from {from} to {to} ({nights})",
     "requestGuests": "for {guests}",

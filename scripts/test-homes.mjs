@@ -27,6 +27,7 @@ import {
   rateOf,
   readHomes,
   sharePicture,
+  shortStay,
   slimCopy,
   stayAddress,
 } from '../src/lib/homes-list.ts';
@@ -209,6 +210,38 @@ await check('words for search results fit, whatever staff wrote', () => {
   }
   assert.equal(metaLines([units[3]], 'en', '').get('XX-TST-004'), home(4).description.en); // one that fits is left alone
   assert.equal(cutText('one two three four five', 15), 'one two three…');
+});
+
+await check('a cut never splits a character: an emoji, a flag, a family, a letter with its marks', () => {
+  const lone = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+  const kinds = { emoji: '😀', flag: '🇪🇬', family: '👨‍👩‍👧', heart: '❤️', marked: 'بِّ' };
+  for (const [what, one] of Object.entries(kinds)) for (let before = 0; before <= 60; before += 1) {
+    const cut = cutText('x'.repeat(before) + one.repeat(60), 55);
+    assert.ok(cut.length <= 55 && cut.endsWith('…'), `${what} after ${before}: ${cut.length}`);
+    assert.ok(!lone.test(cut), `${what} after ${before}: half a character`);
+    const kept = cut.slice(Math.min(before, 54), -1);
+    assert.equal(kept, one.repeat(kept.length / one.length), `${what} after ${before}: "${kept}"`);
+  }
+  // Without the browser's own splitter (an older phone), at least no half of an emoji.
+  const { Segmenter } = Intl;
+  try {
+    Intl.Segmenter = undefined;
+    for (let before = 0; before <= 60; before += 1) assert.ok(!lone.test(cutText('x'.repeat(before) + '😀'.repeat(60), 55)));
+  } finally {
+    Intl.Segmenter = Segmenter;
+  }
+  const units = parse(list([home(1, { name: both('x'.repeat(52) + '😀😀😀'), description: both('😀'.repeat(200)) })])).units;
+  for (const text of [pageTitles(units, 'en').get('XX-TST-001'), metaLines(units, 'en', '').get('XX-TST-001')]) assert.ok(!lone.test(text), text);
+});
+
+await check('fewer nights than the home takes', () => {
+  assert.equal(shortStay(1, 3), true);
+  assert.equal(shortStay(2, 3), true);
+  assert.equal(shortStay(3, 3), false);
+  assert.equal(shortStay(5, 3), false);
+  assert.equal(shortStay(0, 3), false); // no dates yet
+  assert.equal(shortStay(1, null), false);
+  assert.equal(shortStay(1, 1), false);
 });
 
 await check('photos\' addresses', () => {

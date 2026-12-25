@@ -431,7 +431,7 @@
   }
   .map-preview:has(.map-preview__link:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 3px; }
   .map-preview__photo { display: block; aspect-ratio: 4 / 3; }
-  .map-preview__text { display: grid; gap: 2px; min-inline-size: 0; }
+  .map-preview__text { display: grid; gap: 2px; min-inline-size: 0; overflow-wrap: anywhere; }
   .map-preview__name {
     font-weight: var(--weight-ui);
     line-height: var(--leading-small);
@@ -604,6 +604,8 @@
     min-block-size: 0;
   }
   .filters__group { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+  /* Staff name the kinds of home and the amenities: a long name wraps inside its chip. */
+  .filters__group .chip { max-inline-size: 100%; padding-block: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
   .filters__legend {
     padding: 0;
     margin-block-end: var(--space-3);

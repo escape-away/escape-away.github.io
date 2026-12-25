@@ -4,7 +4,7 @@ import { formatBaths, formatNumber } from '@/lib/format';
 import type { HomesData, Unit } from '@/lib/homes-list';
 import { priceText, type StaysWords } from '@/lib/pricing';
 import { CarryLink } from './carry-link';
-import { HomePhoto } from './home-photo';
+import { HomePhoto, NoPhoto } from './home-photo';
 import { PriceLine } from './price-line';
 import { SaveButton } from './save-button';
 
@@ -60,16 +60,16 @@ export function UnitCard({
             className="transition-transform duration-[var(--duration-slow)] ease-[var(--ease-out)] group-hover:scale-[1.03]"
           />
         ) : (
-          <span aria-hidden="true" className="block size-full bg-sand" />
+          <NoPhoto />
         )}
       </span>
-      <Heading className="line-clamp-3 pb-[var(--clamp-room)] font-body text-[length:var(--text-body)] font-medium leading-[var(--leading-clamp)] tracking-normal">
+      <Heading className="line-clamp-3 wrap-anywhere pb-[var(--clamp-room)] font-body text-[length:var(--text-body)] font-medium leading-[var(--leading-clamp)] tracking-normal">
         <CarryLink href={`/stays/${unit.slug}`} fresh={fresh} className="no-underline after:absolute after:inset-0">
           {unit.name[locale]}
         </CarryLink>
       </Heading>
       <SaveButton slug={unit.slug} name={unit.name[locale]} />
-      <p className="text-[length:var(--text-small)] text-fg-muted">
+      <p className="wrap-anywhere text-[length:var(--text-small)] text-fg-muted">
         {data.labels.compounds[unit.compound][locale]} · {data.labels.areas[unit.destination][locale]}
       </p>
       <p className="tabular text-[length:var(--text-small)]">{facts}</p>

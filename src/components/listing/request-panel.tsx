@@ -6,6 +6,7 @@ import type { Locale } from '@/i18n/routing';
 import { panelNote, primaryAction } from '@/lib/availability';
 import { calendarFormat, fromISO, nightsBetween, shortDate } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
+import { shortStay } from '@/lib/homes-list';
 import type { PriceText } from '@/lib/pricing';
 import { lenis, setSearch, updateSearch, useSearch } from '@/lib/search-state';
 import { whatsappLink } from '@/lib/site';
@@ -24,6 +25,8 @@ type Props = {
   price: PriceText;
   /** How many guests the home sleeps. */
   capacity: number;
+  /** The fewest nights it usually takes, when staff set one. */
+  minNights: number | null;
 };
 
 /**
@@ -38,7 +41,7 @@ type Props = {
  * requested: the button changes them instead. Where the free dates can't be trusted, the panel is
  * today's, with a line that says so.
  */
-export function RequestPanel({ code, name, price, capacity }: Props) {
+export function RequestPanel({ code, name, price, capacity, minNights }: Props) {
   const t = useTranslations('listing');
   const ts = useTranslations('search');
   const tStays = useTranslations('stays');
@@ -118,6 +121,8 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
     : '';
   const ask = whatsappLink(tStays('whatsappText', { name, code }));
   const tooMany = party > capacity;
+  /** Fewer nights than the home usually takes: said, never refused, as staff may agree to it. */
+  const tooShort = shortStay(nights, minNights);
 
   // ---------- The card's popovers (laptops up) ----------
   const dismiss = useCallback(
@@ -315,6 +320,11 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
             {t('capacity', { count: capacity, countText: n(capacity) })}
           </p>
         ) : null}
+        {tooShort ? (
+          <p className="request__warn" role="status">
+            {t('tooShort', { count: minNights!, countText: n(minNights!) })}
+          </p>
+        ) : null}
         {action === 'changeDates' ? (
           <p className="request__warn" role="status">
             {ta('notFree')}
@@ -340,6 +350,8 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
           {/* The party is bigger than the home: said here too, not only inside the sheet. */}
           {tooMany ? (
             <span className="request-bar__warn">{t('capacityBar', { count: capacity, countText: n(capacity) })}</span>
+          ) : tooShort ? (
+            <span className="request-bar__warn">{t('tooShortBar', { count: minNights!, countText: n(minNights!) })}</span>
           ) : null}
         </button>
         {primary('bar')}
@@ -374,6 +386,11 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
               availability={calendar}
             />
             {noteText ? <p className="request__note">{noteText}</p> : null}
+            {tooShort ? (
+              <p className="request__warn" role="status">
+                {t('tooShort', { count: minNights!, countText: n(minNights!) })}
+              </p>
+            ) : null}
             <GuestsPanel locale={locale} guests={guests} onChange={setGuests} />
             {tooMany ? (
               <p className="request__warn" role="status">
@@ -407,6 +424,7 @@ export function RequestPanel({ code, name, price, capacity }: Props) {
         code={code}
         home={name}
         capacity={capacity}
+        minNights={minNights}
         checkin={s.checkin}
         checkout={s.checkout}
         adults={s.adults}

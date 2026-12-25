@@ -7,7 +7,7 @@ import type { ExplorerPhoto } from '@/lib/explorer';
 import { formatNumber } from '@/lib/format';
 import { lenis } from '@/lib/search-state';
 import { ChevronIcon, CloseIcon } from '../explorer/icons';
-import { HomePhoto } from '../home-photo';
+import { HomePhoto, NoPhoto } from '../home-photo';
 
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -105,7 +105,13 @@ export function Gallery({ photos, name }: { photos: ExplorerPhoto[]; name: strin
     e.preventDefault();
   };
 
-  if (!count) return <div className="gallery gallery--empty soft-arch" aria-hidden="true" />;
+  if (!count) {
+    return (
+      <div className="gallery--empty soft-arch">
+        <NoPhoto />
+      </div>
+    );
+  }
 
   return (
     <div className="gallery-wrap">

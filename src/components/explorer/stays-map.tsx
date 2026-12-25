@@ -11,7 +11,7 @@ import { fanOffsets, offsetPlace, PIN_ROOM } from '@/lib/map-fan';
 import { CarryLink } from '../carry-link';
 import { EaMark } from '../ea-mark';
 import { PriceLine } from '../price-line';
-import { HomePhoto } from '../home-photo';
+import { HomePhoto, NoPhoto } from '../home-photo';
 import { CloseIcon, FitIcon, MinusIcon, PlusIcon } from './icons';
 import {
   loadEngine,
@@ -574,7 +574,9 @@ export function StaysMap({ items, fitKey, area, selected, linked, onSelect, onHo
               <span className="map-preview__photo soft-arch">
                 {chosen.photo ? (
                   <HomePhoto photo={chosen.photo.photo} alt={chosen.photo.alt} sizes="144px" />
-                ) : null}
+                ) : (
+                  <NoPhoto />
+                )}
               </span>
               <div className="map-preview__text">
                 <p className="map-preview__name">

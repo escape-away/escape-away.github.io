@@ -5,7 +5,7 @@ import type { Locale } from '@/i18n/routing';
 import { metaLines, moreStays, pageTitles } from '@/lib/homes-list';
 import { listingReviews } from '@/lib/listing-reviews';
 import { reviewsOf } from '@/lib/reviews';
-import { homeImage, pageMetadata } from '@/lib/seo';
+import { homeImage, ogImage, pageMetadata } from '@/lib/seo';
 import { jsonLd, listingStructuredData } from '@/lib/structured-data';
 import { compoundName, getUnit, homes, homesForLists, units } from '@/lib/units';
 import { Listing } from '@/components/listing/listing';
@@ -29,7 +29,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     path: `/stays/${unit.slug}`,
     title: pageTitles(units, locale).get(unit.code)!,
     description: metaLines(units, locale, t('metaTail')).get(unit.code)!,
-    image: lead ? homeImage(lead, locale) : undefined,
+    // Without a photo this site can read, a shared link shows the site's own picture, as the homepage's does.
+    image: lead ? homeImage(lead, locale) : ogImage('hero-01', locale),
   });
 }
 

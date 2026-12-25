@@ -43,7 +43,7 @@ const paths = [
 ];
 
 const problems = [];
-/** What staff's words can cause on a home's page: worth a look, never a reason to stop the build. */
+/** What staff's words and photos can cause on a home's page: worth a look, never a reason to stop the build. */
 const warnings = [];
 const isStay = (rel) => /^(?:en|ar)\/stays\//.test(rel);
 const titles = new Map();
@@ -213,7 +213,7 @@ for (const locale of ['en', 'ar']) {
       const shareImage = html.match(/<meta property="og:image" content="([^"]+)"/i)?.[1];
       const onFeed = /^(?:stays|destinations)\//.test(path) && /\/[a-z2-7]{26}\/og\.jpg$/.test(shareImage ?? '');
       if (!shareImage) {
-        if (!unlisted.has(path)) problems.push(`${rel}: no og:image for shared links`);
+        if (!unlisted.has(path)) (isStay(rel) ? warnings : problems).push(`${rel}: no og:image for shared links`);
       } else if (!onFeed && !(await exists(join(out, decodeURIComponent(new URL(shareImage).pathname))))) {
         problems.push(`${rel}: og:image ${shareImage} is not in the export`);
       }

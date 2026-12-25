@@ -236,7 +236,7 @@ export function listingStructuredData({
     description: unit.description[locale],
     url,
     identifier: unit.code,
-    image: photos.map((p) => photoFile(site.photosUrl, p, p.widths.includes(1440) ? 1440 : p.width)),
+    ...(photos.length ? { image: photos.map((p) => photoFile(site.photosUrl, p, p.widths.includes(1440) ? 1440 : p.width)) } : {}),
     brand: organizationRef,
     address: { '@type': 'PostalAddress', addressLocality: compound, addressRegion: destination, addressCountry: 'EG' },
     containsPlace: {
