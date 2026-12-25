@@ -14,10 +14,10 @@ type Props = { params: Promise<{ locale: Locale }> };
 
 const journey = ['property', 'design', 'photography', 'listing', 'bookings', 'guestExperience', 'operations', 'reporting'] as const;
 
-/** Design, Style, Manage, as on the homepage, with a different styled room so no photo repeats here. */
+/** Design, Style, Manage, with the homepage's own three photos. The room at the top of this page is another one. */
 const how = [
   { key: 'design', photo: 'owner-design' },
-  { key: 'style', photo: 'unit-NC-MRS-014-02' },
+  { key: 'style', photo: 'owner-style' },
   { key: 'manage', photo: 'owner-prepare' },
 ] as const;
 
